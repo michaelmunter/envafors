@@ -4,7 +4,7 @@
 
 **Begynd med lednings- og adgangsret.** Hvis medarbejderen kan finde den rigtige aftale, tillægget for netop sin grund og en senere aflysning, kan den eksisterende aftaleskabelon sandsynligvis genbruges. En særskilt rettighedsskabelon er relevant, hvis aftalesagen stadig mangler en nødvendig kontrol.
 
-Tre uafhængige gennemgange belyste arkivplacering, praktisk sagsbehandling og myndighedskrav. Alle 38 forløb blev vurderet ud fra, hvem der har ansvaret, hvad der afslutter sagen, og hvad ejendommen skal vise bagefter. Ni blev gennemspillet på papir. Eksemplerne er tænkte bortset fra de kildebelagte oplysninger om ejerskiftet, færdselsretten og udledningstilladelsen. Envafors’ sagstyper, brugeradgang og faktiske arbejdsgange skal prøves hos klienten.
+Tre uafhængige gennemgange belyste arkivplacering, praktisk sagsbehandling og myndighedskrav. Alle 38 forløb blev vurderet ud fra, hvem der har ansvaret, hvad der afslutter sagen, og hvad ejendommen skal vise bagefter. Ni blev gennemspillet på papir. Eksemplerne er tænkte bortset fra de kildebelagte oplysninger om ejerskiftet og udledningstilladelsen. Envafors’ sagstyper, brugeradgang og faktiske arbejdsgange skal prøves hos klienten.
 
 ## Resultater og prøver i DocuNote
 
@@ -38,6 +38,6 @@ Bed klienten udpege forløb, hvor en frist blev overset, eller en gældende afg�
 |---|---|
 | Katalog før og efter gennemgangen. 01 Adkomst er navnet på den eksisterende mappe 01 i mødekataloget. | [Udgangspunkt i Git](https://github.com/michaelmunter/envafors/blob/4dd91337b532889c8a933a15ea4b8d104de6e9a2/outputs/ejendomsarkiv-review/analyse-af-sagsskabeloner.md) · [Revideret katalog med kilder pr. række](analyse-af-sagsskabeloner.md) · [Arkivets pilotprøver](../../envafors-docunote-ejendomsarkiv.md#pilot-i-docunote) |
 | BFE 5367067. Registeropslagene belyser ejerskifte og datoer. Handelssagens dokumenter indgik ikke i prøven. | [Kontrol af ejere og datoer](../../research/decisions.md#faktiske-og-tinglyste-ejerandele-på-bfe-2539366-og-5367067) |
-| Færdselsret ved Susåen. Dokumentet angiver NK-Vand som påtaleberettiget på matr.nr. 8a og omtaler adgang til tre boringer. A, B og C i prøven er tænkte grunde. | [Næstved Kommune, servitut om færdselsarealer](https://www.naestved.dk/media/v3ahzpv1/servitut-som-tinglyses-paa-ejendommen.pdf "Dokumentdato ukendt. Opslag 02.12.2026 kl. 11.55 CET") |
+| En servitut kan være tinglyst på flere ejendomme. Tingbogsattesten viser de omfattede ejendomme og henviser til påtegninger. Grundene A, B og C i eksemplet er tænkte. | [Tinglysningsretten – Find servitut, s. 1](https://www.domstol.dk/media/ejwfeoez/find-servitut.pdf#page=1 "Opslag 04.12.2026 kl. 10.27 CET") |
 | BFE 5367073. Kommunens afgørelse dokumenterer ansøger og historik. Grundejerrollen er kontrolleret særskilt. | [Slagelse Kommune, afgørelse af 17.12.2020, s. 3](https://b0301proddatasto.blob.core.windows.net/files/vrp2k3oj.pdf#page=3 "Kilde S213 og opslagstid i kildeindekset") · [Kobling til ejendommen](../../research/decisions.md#krydskontrol-med-udgangspunkt-i-renseanlæg) · [Kildeindeks med opslagstider](../../research/sources.csv) |
 | Faglige stikprøver om frister og ansvar. Dokumentdatoer og opslagstider for de syv retsforskrifter og Vurderingsportalens vejledning står i S543–S550. | [Kildeindeks](../../research/sources.csv) |
