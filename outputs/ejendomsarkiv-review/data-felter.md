@@ -1,8 +1,10 @@
 # Data-felter
 
-Kolonne B har ingen overskrift i arbejdsbogen. MATRIKLEN-linket er et eksempel for én ejendom.
+*Scope* angiver, om feltet hører til på selskabet eller ejendommen. *Emnemappe* angiver placeringen på det niveau. Eksemplet under MATRIKLEN viser et direkte opslag for en samlet fast ejendom med BFE-nr. 5353374 som sidste led i linket.
 
-| Datafelt |  | Placering | Visning | Beskrivelse | Kilde | Håndtering |
+Standardmapperne 01–09 er med, også hvor datafeltet står tomt, så klienten kan tage stilling til felterne mappe for mappe. 99 Øvrige er kun med i denne oversigt for at vise, at mappen skal oprettes. Den har ingen standardfelter eller standardsager.
+
+| Datafelt | Scope | Emnemappe | Visning | Beskrivelse | Kilde | Håndtering |
 |---|---|---|---|---|---|---|
 | Selskabsnavn | Selskab | Rod | Tabel |  |  |  |
 | CVR-nr | Selskab | Rod | Åbning + Tabel |  | [virk.dk](https://virk.dk) | Hent fra virk |
