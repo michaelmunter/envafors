@@ -4,10 +4,13 @@
 
 Standardmapperne 01–09 er med, også hvor datafeltet står tomt, så klienten kan tage stilling til felterne mappe for mappe. 99 Øvrige er kun med i denne oversigt for at vise, at mappen skal oprettes. Den har ingen standardfelter eller standardsager.
 
+For ejendomshandel foreslås *01 Adkomst* på to niveauer. Køb starter i selskabets 01. Salg af én ejendom starter i ejendommens 01. Ved samlet salg af flere ejendomme kan sælgerselskabets 01 bruges.
+
 | Datafelt | Scope | Emnemappe | Visning | Beskrivelse | Kilde | Håndtering |
 |---|---|---|---|---|---|---|
 | Selskabsnavn | Selskab | Rod | Tabel |  |  |  |
 | CVR-nr | Selskab | Rod | Åbning + Tabel |  | [virk.dk](https://virk.dk) | Hent fra virk |
+|  | Selskab | 01 Adkomst |  |  |  |  |
 | Kendenavn | Ejendom | Rod | Tabel |  |  |  |
 | BFE-nr | Ejendom | Rod | Tabel + Åbning |  |  |  |
 | Adresse | Ejendom | Rod | Åbning |  |  |  |
@@ -21,7 +24,7 @@ Standardmapperne 01–09 er med, også hvor datafeltet står tomt, så klienten 
 | Grøn vedligeholdelse | Ejendom | Rod | Tabel |  |  |  |
 | Er forsikret? (ja/nej) | Ejendom | Rod | Tabel |  |  |  |
 | Forsikrings-sum | Ejendom | Rod | Tabel |  |  |  |
-|  |  | 01 Adkomst |  |  |  |  |
+|  | Ejendom | 01 Adkomst |  |  |  |  |
 |  |  | 02 Servitutter og rettigheder |  |  |  |  |
 |  |  | 03 Brugsaftaler |  |  |  |  |
 |  |  | 04 Plan- og byggesager |  |  |  |  |

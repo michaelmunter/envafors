@@ -35,7 +35,7 @@ SK Vand A/S (27736033)
 
 | Mappe | Indhold |
 |---|---|
-| **01 Ejerskab og registrering** | Skøder, køb og salg, tingbogsattester, matrikelkort, gennemførte udstykninger og arealoverførsler, skelforhold samt daterede BBR-meddelelser og ejendomsdatarapporter. |
+| **01 Adkomst** | Skøder, køb og salg, tingbogsattester, matrikelkort, gennemførte udstykninger og arealoverførsler, skelforhold samt daterede BBR-meddelelser og ejendomsdatarapporter. |
 | **02 Servitutter og rettigheder** | Servitutter, deklarationer, ledningsrettigheder, vej- og adgangsrettigheder samt relevante rådighedsbegrænsninger. Omfatter både selskabets rettigheder og byrder på ejendommen. |
 | **03 Brugsaftaler** | Lejekontrakter, grundleje, forpagtning og andre brugsaftaler med tillæg, opsigelser og afleveringsaftaler. Tinglyste lejekontrakter placeres også her. Angiv, om selskabet er lejer eller udlejer. |
 | **04 Plan- og byggesager** | Relevante lokalplaner, landzonetilladelser, byggetilladelser, dispensationer, færdigmeldinger og ibrugtagningstilladelser. Ansøgninger og væsentlig korrespondance følger byggesagen eller plansagen. |
@@ -47,6 +47,8 @@ SK Vand A/S (27736033)
 
 ### Sådan placeres dokumenter og sager
 
+Ved ejendomshandel foreslås to startsteder. Køb starter i køberselskabets **01 Adkomst**. Når købet er gennemført, henviser ejendommens **01 Adkomst** til købssagen. BFE-hovedsagen har sin plads direkte i den sagsførende ejers selskabsrod. Salg af én ejendom starter i ejendommens **01 Adkomst**, hvor salgsdokumenterne samles på ejendomssagens nummer eller findes via en henvisning til en særskilt handelssag. Sælger ét selskab flere ejendomme i én samlet handel, kan sagen føres i sælgerselskabets **01 Adkomst** med alle berørte BFE-numre. Hver ejendoms **01 Adkomst** henviser til samme handelssag. Særskilte handler føres hver for sig.
+
 En sag samler dokumenter og oplysninger om et bestemt forhold eller forløb. Ved udlejning er **03 Brugsaftaler** emnemappen, hvor brugeren finder ejendommens lejeaftaler. En **aftalesag** kan samle kontrakten, senere tillæg og en opsigelse for ét bestemt lejemål. En forlængelse kan behandles på samme aftalesag. At indhente lejerens underskrift er en **opgave**. Den er løst, når underskriften er modtaget, mens lejeaftalen kan gælde i flere år endnu.
 
 Vælg den emnemappe, hvor brugeren vil lede efter resultatet, og se først, om der allerede findes en sag om forholdet. En selvstændig sag med eget sagsnummer er relevant, når et forløb skal kunne følges og afsluttes for sig, fx en tvist om fraflytning.
@@ -57,7 +59,7 @@ Vælg den emnemappe, hvor brugeren vil lede efter resultatet, og se først, om d
 | Et enkelt dokument eller et lille forløb vedrører ejendommen | Dokumenterne direkte i emnemappen, fx en skatteopgørelse i **09 Ejendomsøkonomi**. |
 | Flere dokumenter hører sammen på ejendomssagen | Saml dem efter behov i en undermappe, fx **Vurderingsklage · 2026** i 09 eller **Skadesag · skadenr.** i 08. Dokumenterne hører fortsat til ejendomssagen. Brug fx forsikringsselskabets skadenummer som reference. Henvis fra andre berørte emner eller BFE’er til det samme forløb eller dokument. |
 
-Ved en udstykning findes landzonetilladelsen fra **04 Plan- og byggesager**, og registreringen af den gennemførte matrikelændring fra **01 Ejerskab og registrering**. Føres begge dokumenter på samme projektsag, peger de to emnemapper på hver sit dokument dér. Den samlede tingbogsattest hører til i 01 og den enkelte servitut i 02.
+Ved en udstykning findes landzonetilladelsen fra **04 Plan- og byggesager**, og registreringen af den gennemførte matrikelændring fra **01 Adkomst**. Føres begge dokumenter på samme projektsag, peger de to emnemapper på hver sit dokument dér. Den samlede tingbogsattest hører til i 01 og den enkelte servitut i 02.
 
 Nye, faste underemner indføres kun i den fælles skabelon ved et tilbagevendende behov. Skabeloner til fx besigtigelsesnotater hentes fra skabelonbiblioteket, når der skal skrives et notat. Modtagne skøder, policer og afgørelser journaliseres, når de foreligger. Uafklaret materiale fra indlæsning får en ansvarlig for placeringen.
 
@@ -149,7 +151,7 @@ Labs beskriver virkningen på en gældende post som første overtagelse og på e
 
 ### Andre opslag i Matriklen Labs
 
-Ud over CVR-udtrækkene kan historik for en samlet fast ejendom og registreringsmeddelelser belyse en matrikelændring i **01 Ejerskab og registrering**. En dokumenteret andel i en fælleslod knyttes til den ejendom, der har andelen i jordstykket. Samvurderingstjek er en demo og kan bruges til at finde en vurdering, der vedrører flere BFE’er. Brug selve vurderingen som belæg i **09 Ejendomsøkonomi**. [Labs’ værktøjskatalog](https://labs.matriklen.dk/) · [Fælleslodder](https://labs.matriklen.dk/faelleslod) · [Samvurderingstjek](https://labs.matriklen.dk/samvurderet)
+Ud over CVR-udtrækkene kan historik for en samlet fast ejendom og registreringsmeddelelser belyse en matrikelændring i **01 Adkomst**. En dokumenteret andel i en fælleslod knyttes til den ejendom, der har andelen i jordstykket. Samvurderingstjek er en demo og kan bruges til at finde en vurdering, der vedrører flere BFE’er. Brug selve vurderingen som belæg i **09 Ejendomsøkonomi**. [Labs’ værktøjskatalog](https://labs.matriklen.dk/) · [Fælleslodder](https://labs.matriklen.dk/faelleslod) · [Samvurderingstjek](https://labs.matriklen.dk/samvurderet)
 
 ## Metadata på dokumenter og sager
 
