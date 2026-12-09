@@ -54,3 +54,13 @@ Brug fælles skabeloner på tværs af selskaber og forsyningsydelser. Beskriv fo
 | Selskab | 09 Ejendomsøkonomi | Afklaring af ejendomsskat | Grundskyld eller dækningsafgift afviger, fx ved ejerskifte. | Genbrug økonomisagen, hvis økonomi følger korrektionen. | Opkrævning eller efterregulering, beregning, myndighedens svar | Skatteart, skatteår, ejerperiode, omtvistet beløb. | 09 viser opkrævningen eller sagen. 01 kan dokumentere overtagelsesdagen. |
 | Selskab | 09 Ejendomsøkonomi | Pantsætning og frigivelse | Pant i en ejendom stiftes, ændres eller frigives. | Genbrug finansieringssagen, også ved frigivelse af et delareal. | Pantebrev, kreditors samtykke, tinglysningssvar | Kreditor, berørte ejendomme, registreringsdato for pant eller frigivelse. | 09 viser finansieringssagen, 01 det tinglyste resultat. |
 | Begge | 09 Ejendomsøkonomi | Ejendomsrelateret krav og inkasso | Inddrivelse af fx restleje eller et krav for manglende retablering. | Brug økonomis eller juras sag. Egen skabelon kun hvis ejendomsfunktionen selv følger indsigelser eller forlig til afslutning. | Kravopgørelse, aftalegrundlag, indsigelse, evt. forlig | Skyldner, forfald, omtvistet beløb, ansvar for forlig og afslutning. | På selskabets økonomi- eller jurasag eller i 09, hvis ejendomsfunktionen selv følger kravet til afslutning. Ved restleje henvises også fra 03. |
+
+## Excel-formel til kildelinks
+
+Hvis kildeteksten står i A2, markér den formaterede celle B2 og indsæt formlen i formellinjen. Tilpas A2 til dit ark.
+
+```excel
+=HVIS(A2="";"";LET(kilde;VENSTRE(A2;FIND(" · ";A2&" · ")-1);skel;FIND(" — ";kilde);HYPERLINK(MIDT(kilde;skel+3;LÆNGDE(kilde));VENSTRE(kilde;skel-1))))
+```
+
+Kopiér B2 til rækkerne nedenunder med **Indsæt speciel → Formler** for at bevare hver celles formatering. Ved flere kilder viser formlen den første som et klikbart navn. Tomme kilder vises tomme.
