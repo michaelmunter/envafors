@@ -55,12 +55,8 @@ Brug fælles skabeloner på tværs af selskaber og forsyningsydelser. Beskriv fo
 | Selskab | 09 Ejendomsøkonomi | Pantsætning og frigivelse | Pant i en ejendom stiftes, ændres eller frigives. | Genbrug finansieringssagen, også ved frigivelse af et delareal. | Pantebrev, kreditors samtykke, tinglysningssvar | Kreditor, berørte ejendomme, registreringsdato for pant eller frigivelse. | 09 viser finansieringssagen, 01 det tinglyste resultat. |
 | Begge | 09 Ejendomsøkonomi | Ejendomsrelateret krav og inkasso | Inddrivelse af fx restleje eller et krav for manglende retablering. | Brug økonomis eller juras sag. Egen skabelon kun hvis ejendomsfunktionen selv følger indsigelser eller forlig til afslutning. | Kravopgørelse, aftalegrundlag, indsigelse, evt. forlig | Skyldner, forfald, omtvistet beløb, ansvar for forlig og afslutning. | På selskabets økonomi- eller jurasag eller i 09, hvis ejendomsfunktionen selv følger kravet til afslutning. Ved restleje henvises også fra 03. |
 
-## Excel-formel til kildelinks
+## Faste kildelinks i Excel
 
-Hvis kildeteksten står i A2, markér den formaterede celle B2 og indsæt formlen i formellinjen. Tilpas A2 til dit ark.
+Kopiér først én celle med et link fra [den viste kildetabel](kilder-til-sagsskabeloner.md), og indsæt den normalt i Excel. Hvis kildenavnet åbner websiden, kan du overføre resten af tabellen på samme måde. Kopiér derefter de tilsvarende celler med den ønskede formatering fra nabokolonnen. Markér de indsatte kildeceller, og vælg **Indsæt speciel → Formater**. Formatet kan nu hentes fra nabokolonnen uden at erstatte kilderne.
 
-```excel
-=HVIS(A2="";"";LET(kilde;VENSTRE(A2;FIND(" · ";A2&" · ")-1);skel;FIND(" — ";kilde);HYPERLINK(MIDT(kilde;skel+3;LÆNGDE(kilde));VENSTRE(kilde;skel-1))))
-```
-
-Kopiér B2 til rækkerne nedenunder med **Indsæt speciel → Formler** for at bevare hver celles formatering. Ved flere kilder viser formlen den første som et klikbart navn. Tomme kilder vises tomme.
+Hvis indsætningen kun giver tekst, markér cellen med kildenavnet, tryk **Ctrl+K** i Windows, og indsæt URL’en i **Adresse**. Linket gemmes på cellen. Brug en celle pr. link, hvis flere kilder på samme række skal kunne åbnes hver for sig.
