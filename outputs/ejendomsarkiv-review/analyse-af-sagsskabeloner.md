@@ -2,7 +2,7 @@
 
 **Beslutningsoplæg · 7. december 2026**
 
-**Scope er et forslag til klientens beslutning for hver række.** *Ejendom* betyder, at sagen hører til på den enkelte ejendom. *Selskab* betyder, at sagen hører til hos det ansvarlige selskab, fx på en aftale-, projekt- eller fagsag. *Begge* betyder, at skabelonen kan være relevant på begge niveauer. Den konkrete sag føres ét sted. De faglige kilder findes i [en separat kolonne](kilder-til-sagsskabeloner.md) i tabellens rækkefølge.
+**Scope er et forslag til klientens beslutning for hver række.** *Ejendom* betyder, at sagen hører til på den enkelte ejendom. *Selskab* betyder, at sagen hører til hos det ansvarlige selskab, fx på en aftale-, projekt- eller fagsag. *Begge* betyder, at skabelonen kan være relevant på begge niveauer. Den konkrete sag føres ét sted. Kildekolonnen i `kilder-til-sagsskabeloner.md` viser kildenavn og URL som tekst i tabellens rækkefølge.
 
 *Emnemappe* viser, hvor forløbet skal kunne findes fra ejendommen. For *Ejendomshandel* foreslås også *01 Adkomst* på selskabsniveau til køb og til samlet salg af flere ejendomme. *Placering og henvisninger* angiver, hvilken mappe der bruges til hvad.
 
@@ -54,13 +54,3 @@ Brug fælles skabeloner på tværs af selskaber og forsyningsydelser. Beskriv fo
 | Selskab | 09 Ejendomsøkonomi | Afklaring af ejendomsskat | Grundskyld eller dækningsafgift afviger, fx ved ejerskifte. | Genbrug økonomisagen, hvis økonomi følger korrektionen. | Opkrævning eller efterregulering, beregning, myndighedens svar | Skatteart, skatteår, ejerperiode, omtvistet beløb. | 09 viser opkrævningen eller sagen. 01 kan dokumentere overtagelsesdagen. |
 | Selskab | 09 Ejendomsøkonomi | Pantsætning og frigivelse | Pant i en ejendom stiftes, ændres eller frigives. | Genbrug finansieringssagen, også ved frigivelse af et delareal. | Pantebrev, kreditors samtykke, tinglysningssvar | Kreditor, berørte ejendomme, registreringsdato for pant eller frigivelse. | 09 viser finansieringssagen, 01 det tinglyste resultat. |
 | Begge | 09 Ejendomsøkonomi | Ejendomsrelateret krav og inkasso | Inddrivelse af fx restleje eller et krav for manglende retablering. | Brug økonomis eller juras sag. Egen skabelon kun hvis ejendomsfunktionen selv følger indsigelser eller forlig til afslutning. | Kravopgørelse, aftalegrundlag, indsigelse, evt. forlig | Skyldner, forfald, omtvistet beløb, ansvar for forlig og afslutning. | På selskabets økonomi- eller jurasag eller i 09, hvis ejendomsfunktionen selv følger kravet til afslutning. Ved restleje henvises også fra 03. |
-
-## Faste kildelinks i Excel
-
-URL og visningstekst står direkte i formlen. Eksempel fra rækken *Rettelse i BBR*
-
-```excel
-=HYPERLINK("https://bbr.dk/hjaelp-til-bbr";"BBR – hjælp til rettelser")
-```
-
-[Kopiér hele kildekolonnen til Excel](kilder-til-sagsskabeloner.md).
