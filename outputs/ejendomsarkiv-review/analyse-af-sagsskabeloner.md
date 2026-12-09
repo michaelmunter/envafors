@@ -57,6 +57,10 @@ Brug fælles skabeloner på tværs af selskaber og forsyningsydelser. Beskriv fo
 
 ## Faste kildelinks i Excel
 
-Kopiér først én celle med et link fra [den viste kildetabel](kilder-til-sagsskabeloner.md), og indsæt den normalt i Excel. Hvis kildenavnet åbner websiden, kan du overføre resten af tabellen på samme måde. Kopiér derefter de tilsvarende celler med den ønskede formatering fra nabokolonnen. Markér de indsatte kildeceller, og vælg **Indsæt speciel → Formater**. Formatet kan nu hentes fra nabokolonnen uden at erstatte kilderne.
+URL og visningstekst står direkte i formlen. Eksempel fra rækken *Rettelse i BBR*
 
-Hvis indsætningen kun giver tekst, markér cellen med kildenavnet, tryk **Ctrl+K** i Windows, og indsæt URL’en i **Adresse**. Linket gemmes på cellen. Brug en celle pr. link, hvis flere kilder på samme række skal kunne åbnes hver for sig.
+```excel
+=HYPERLINK("https://bbr.dk/hjaelp-til-bbr";"BBR – hjælp til rettelser")
+```
+
+[Kopiér hele kildekolonnen til Excel](kilder-til-sagsskabeloner.md).
