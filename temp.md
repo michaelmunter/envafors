@@ -16,7 +16,34 @@ Har en ejendom tre bygninger, får den én række i **Ejendomme** og tre i **Byg
 
 Hvis I vil tilføje egne oplysninger, kan de stå i en separat Excel-tabel med BBR-bygnings-ID som nøgle. Power Query kan hente dem ind på den rigtige bygningsrække ved hver opdatering. Oplysninger om en bestemt kobling mellem ejendom og bygning får både BFE-nummer og bygnings-ID som nøgle.
 
-Dette er den foreslåede struktur for BFE-listen. Prøven nedenfor henter fortsat én bygning ud fra kommunekoden. Opslaget fra BFE til bygninger skal afprøves, før arkene kan fyldes fra listen.
+## Hent bygninger fra arket bfe-numre
+
+**Gør kolonne A til en Excel-tabel.** Skriv `BFE` i A1 på arket `bfe-numre`. Markér fra A1 til det sidste nummer, tryk **Ctrl+T**, og vælg **Tabellen har overskrifter**. Under **Tabeldesign → Tabelnavn** giver du tabellen navnet `BFE_liste`. Er området allerede en tabel, kan du nøjes med at kontrollere navn og overskrift. Nye numre kan tilføjes i tabellens næste række. Koden læser kun kolonnen `BFE`, springer tomme celler over og slår hvert forskelligt nummer op én gang.
+
+**Opret forespørgslen BFEopslag.** I Excel til Windows vælger du **Data → Hent data → Fra andre kilder → Tom forespørgsel**. Åbn **Avanceret editor**, og erstat indholdet med [hele Power Query-koden i BFEopslag.pq](windows/BFEopslag.pq). På GitHub kan koden kopieres med kopiknappen ved filen. Navngiv forespørgslen `BFEopslag`. Vælg **Luk og indlæs til… → Opret kun forbindelse**. Brug samme **Web API**-nøgle som i de fungerende BBR- og DAR-opslag, hvis Excel spørger.
+
+**Opret arket Bygninger.** Opret endnu en tom forespørgsel. Indsæt koden nedenfor i Avanceret editor, navngiv forespørgslen `Bygninger`, og vælg **Luk og indlæs til… → Tabel → Nyt regneark**. Giv arket navnet `Bygninger`. Hver række har både BFE-nummer og bygnings-ID. `Kobling` viser eksempelvis, om bygningen ligger på ejendommens grund eller indeholder en enhed i en ejerlejlighed.
+
+```powerquery
+let
+    Fund = Table.SelectRows(BFEopslag, each [Antal] <> null and [Antal] > 0),
+    Valg = Table.SelectColumns(Fund, {"BFE", "OpslagstidUTC", "Bygninger"}),
+    Felter = {"BygningsID", "Bygningsnummer", "Bygningsadresse", "Anvendelseskode", "Kobling", "HusnummerID", "Adressestatus"}
+in
+    Table.ExpandTableColumn(Valg, "Bygninger", Felter)
+```
+
+**Opret arket Ejendomme til kontrol.** Brug endnu en tom forespørgsel, og indsæt linjen nedenfor i Avanceret editor. Kald forespørgslen og resultatarket `Ejendomme`. Her får hvert undersøgt BFE en række, også ved nul fund, ukendt BFE eller fejl.
+
+```powerquery
+Table.RemoveColumns(BFEopslag, {"Bygninger"})
+```
+
+**Kontrollér første nummer, og kør derefter hele listen.** Ved første kørsel vælger `KunFoerste = true` det første udfyldte nummer fra kolonne A. Kontrollér BFE, antal, bygningsnumre og adresser for én kendt ejendom, gerne med flere bygninger. Åbn så **BFEopslag → Avanceret editor**, ret `KunFoerste = true` til `KunFoerste = false`, og vælg **Data → Opdater alle**. Kontrollér **Opslagsstatus** i Ejendomme og **Adressestatus** i Bygninger. `Antal` tæller bygninger, også når adressen mangler.
+
+**Afgrænsning.** Listeopslaget bruger opdateringstidspunktet i UTC som både registreringstid og virkningstid. Det følger alle svarsider og gældende BBR-ejendomsrelationer (status 7). For samlet fast ejendom følger det gældende grunde til opførte bygninger (status 6). For bygninger på fremmed grund følger det bygningsrelationen. For ejerlejligheder følger det både direkte bygningsrelationer og bygninger, der rummer en tilknyttet enhed med status 6 eller 7. Ved en tidsmæssigt gældende hjælperelation uden livscyklusstatus vises et forbehold i kolonnen **Kobling**. En relation via grunden eller enheden beskriver en fysisk tilknytning. Ejerskab kræver særskilt belæg. Adressekolonnen bruger bygningens husnummer-ID og DAR’s gældende adressetekst (status 3).
+
+**Kontrolgrundlag.** Felter, filtre og sidemarkører er kontrolleret mod de publicerede [BBR-](https://datafordeler.dk/GraphQLSchema/BBR.graphql) og [DAR-skemaer](https://datafordeler.dk/GraphQLSchema/DAR.graphql). Det uafhængige review pegede på, at ét BFE kan have flere BBR-ejendomsrelationer, og at den samme bygning kan nås ad to veje. Koden behandler alle relationer og samler sammenfaldende bygninger pr. BFE og bygnings-ID. Se [BBR’s ejendomstyper](https://teknik.bbr.dk/kodelister/0/1/0/Ejendomstype), [BBR’s livscyklus](https://teknik.bbr.dk/kodelister/0/1/0/Livscyklus) og [DAR’s statuskoder](https://danmarksadresser.dk/adressedata/kodelister/livscyklus/). Opslag 14. december 2026 kl. 11.37 CET. BBR- og DAR-prøverne nedenfor er afprøvet i Excel. Hele kæden fra brugerens BFE-liste afventer første kontrol i arbejdsbogen.
 
 ## Test forbindelsen til BBR i Excel
 
