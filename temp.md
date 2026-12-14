@@ -7,21 +7,47 @@ Links kontrolleret 11. december 2026 kl. 11.05 CET (UTC+01).
 
 ## Test forbindelsen til BBR i Excel
 
-1. Vælg **Data → Hent data → Fra andre kilder → Tom forespørgsel**.
-2. Åbn **Avanceret editor**, erstat indholdet med koden nedenfor, og vælg **Udført**.
-3. Når Excel spørger om adgang, vælg **Web API**, indtast din egen API-nøgle i loginvinduet, og vælg **Opret forbindelse**.
+Hent én bygningspost i Slagelse Kommune (kommunekode 0330). Prøven bruger et fast tidspunkt, 23. marts 2025 kl. 12 UTC, så opslaget kan gentages. Feltet `husnummer` er en reference til Danmarks Adresseregister (DAR). Selve adresseteksten kræver et efterfølgende opslag.
+
+1. Åbn Excel til Windows. Gå til **Data → Hent data → Fra andre kilder → Tom forespørgsel**. Du kan også åbne den tidligere forespørgsel til redigering.
+2. Vælg **Avanceret editor**, erstat hele indholdet med koden nedenfor, og vælg **Udført**.
+3. Når Excel beder om legitimationsoplysninger, vælg **Web API**. Indsæt nøglen fra dit private IT-system i feltet **Nøgle**, og vælg **Opret forbindelse**. Hvis du bliver bedt om at vælge niveau, kan du bruge `https://graphql.datafordeler.dk/`.
 
 ```powerquery
 let
+    Opslag = "{
+        BBR_Bygning(
+            first: 1
+            registreringstid: ""2025-03-23T12:00:00Z""
+            virkningstid: ""2025-03-23T12:00:00Z""
+            where: { kommunekode: { eq: ""0330"" } }
+        ) {
+            nodes { id_lokalId kommunekode husnummer }
+        }
+    }",
     Svar = Web.Contents(
-        "https://graphql.datafordeler.dk/BBR/v3/schema",
-        [ApiKeyName = "apiKey"]
+        "https://graphql.datafordeler.dk/BBR/v3",
+        [
+            ApiKeyName = "apiKey",
+            Query = [query = Opslag],
+            ManualStatusHandling = {400}
+        ]
     ),
-    Skema = Text.FromBinary(Svar, TextEncoding.Utf8)
+    Json = Json.Document(Svar),
+    Fejl = Record.FieldOrDefault(Json, "errors", {}),
+    Bygninger =
+        if List.IsEmpty(Fejl) then Json[data][BBR_Bygning][nodes]
+        else error Text.Combine(List.Transform(Fejl, each [message]), " | "),
+    Tabel = Table.FromRecords(
+        Bygninger,
+        type table [id_lokalId = text, kommunekode = text, husnummer = nullable text]
+    )
 in
-    if Text.Contains(Skema, "BBR_Bygning")
-    then "OK – Excel har adgang til BBR"
-    else "Der kom et svar, men Excel kunne ikke genkende BBR-skemaet"
+    Tabel
 ```
 
-Hvis Excel viser **OK – Excel har adgang til BBR**, har forespørgslen hentet BBR’s feltoversigt og fundet `BBR_Bygning`. Selve adresseopslaget kræver en separat forespørgsel med et BFE-nummer.
+**Når opslaget lykkes**, viser forhåndsvisningen én række med et bygnings-ID og kommunekode `0330`. Husnummerreferencen kan være tom. Vælg **Luk og indlæs** for at sætte tabellen i arket. En tom tabel betyder, at forespørgslen gav nul poster.
+
+**Hvis Excel afviser nøglen eller husker et tidligere login**, åbn **Data → Hent data → Indstillinger for datakilde → Globale tilladelser**. Find posten for `graphql.datafordeler.dk`, og vælg **Rediger tilladelser** for at ændre legitimationsoplysningerne til **Web API**. Hvis posten kun gælder den gamle sti `/BBR/v3/schema`, så angiv legitimationsoplysninger på ny for den nye forespørgsel. Ved andre fejl er fejlkoden og den første linje af fejlteksten nyttige til fejlfinding. Fjern en eventuel nøgle eller URL med nøgle fra teksten, før du deler den.
+
+Opslaget bruger HTTP GET. Power Query koder GraphQL-teksten som URL-parameter og tilføjer nøglen fra Excels legitimationsoplysninger. Se afsnittet *Send query* i [Datafordelerens dokumentation](https://confluence.kds.dk/pages/viewpage.action?pageId=187105434), [BBR-eksemplerne i transitionsguiden](https://datafordeler.dk/media/5iyjgjvp/brugervejledning-transitionsguide-for-entitetsbaserede-graphql-tjenester.pdf) og [Microsofts vejledning om Web.Contents](https://learn.microsoft.com/en-us/powerquery-m/web-contents). Dokumentationen er læst 14. december 2026 kl. 11.11 CET.
