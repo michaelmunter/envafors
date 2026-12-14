@@ -5,6 +5,19 @@
 
 Links kontrolleret 11. december 2026 kl. 11.05 CET (UTC+01).
 
+## Ejendomme og bygninger i hver sit ark
+
+| Ark | Hvad viser én række? | Foreslåede kolonner |
+|---|---|---|
+| Ejendomme | Ét BFE-nummer fra listen | BFE-nummer, antal fundne bygninger, opslagsstatus |
+| Bygninger | Én bygning knyttet til ét BFE-nummer | BFE-nummer, BBR-bygnings-ID, bygningsnummer, bygningsadresse, anvendelse |
+
+Har en ejendom tre bygninger, får den én række i **Ejendomme** og tre i **Bygninger**. Filtrér på BFE-nummeret for at se dem samlet. To bygninger kan have samme adresse, og en bygning kan mangle adresse. Behold bygningsrækken i begge tilfælde. Antallet i **Ejendomme** tæller forskellige BBR-bygnings-ID’er for det pågældende BFE. Skriv kun nul efter et fuldført opslag uden fund. Ved fejl eller ufuldstændigt opslag står antallet tomt, og opslagsstatus viser årsagen.
+
+Hvis I vil tilføje egne oplysninger, kan de stå i en separat Excel-tabel med BBR-bygnings-ID som nøgle. Power Query kan hente dem ind på den rigtige bygningsrække ved hver opdatering. Oplysninger om en bestemt kobling mellem ejendom og bygning får både BFE-nummer og bygnings-ID som nøgle.
+
+Dette er den foreslåede struktur for BFE-listen. Prøven nedenfor henter fortsat én bygning ud fra kommunekoden. Opslaget fra BFE til bygninger skal afprøves, før arkene kan fyldes fra listen.
+
 ## Test forbindelsen til BBR i Excel
 
 Hent én bygningspost i Slagelse Kommune (kommunekode 0330). Prøven bruger et fast tidspunkt, 23. marts 2025 kl. 12 UTC, så opslaget kan gentages. Feltet `husnummer` er en reference til Danmarks Adresseregister (DAR). Selve adresseteksten kræver et efterfølgende opslag.
