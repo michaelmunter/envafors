@@ -51,3 +51,51 @@ in
 **Hvis Excel afviser nøglen eller husker et tidligere login**, åbn **Data → Hent data → Indstillinger for datakilde → Globale tilladelser**. Find posten for `graphql.datafordeler.dk`, og vælg **Rediger tilladelser** for at ændre legitimationsoplysningerne til **Web API**. Hvis posten kun gælder den gamle sti `/BBR/v3/schema`, så angiv legitimationsoplysninger på ny for den nye forespørgsel. Ved andre fejl er fejlkoden og den første linje af fejlteksten nyttige til fejlfinding. Fjern en eventuel nøgle eller URL med nøgle fra teksten, før du deler den.
 
 Opslaget bruger HTTP GET. Power Query koder GraphQL-teksten som URL-parameter og tilføjer nøglen fra Excels legitimationsoplysninger. Se afsnittet *Send query* i [Datafordelerens dokumentation](https://confluence.kds.dk/pages/viewpage.action?pageId=187105434), [BBR-eksemplerne i transitionsguiden](https://datafordeler.dk/media/5iyjgjvp/brugervejledning-transitionsguide-for-entitetsbaserede-graphql-tjenester.pdf) og [Microsofts vejledning om Web.Contents](https://learn.microsoft.com/en-us/powerquery-m/web-contents). Dokumentationen er læst 14. december 2026 kl. 11.11 CET.
+
+## Vis bygningsadressen i Excel
+
+Føj en adressekolonne til den bygningsrække, du allerede har hentet. Kolonnen bruger værdien i `husnummer` som ID til et opslag i Danmarks Adresseregister. Opslaget bruger samme dato og klokkeslæt som BBR-prøven ovenfor.
+
+1. Åbn den fungerende BBR-forespørgsel i Power Query. Vælg **Tilføj kolonne → Brugerdefineret kolonne**.
+2. Kald kolonnen **Bygningsadresse**. Indsæt hele formlen nedenfor i formelfeltet, og vælg **OK**.
+3. Hvis Excel spørger om adgang til DAR, vælg **Web API**, og brug samme nøgle som til BBR. Vælg **Luk og indlæs**, når du kan se adressen i forhåndsvisningen.
+
+```powerquery
+let
+    HusnummerId = [husnummer],
+    FindAdresse = (id as text) as nullable text =>
+        let
+            IdSomTekst = Text.FromBinary(Json.FromValue(id), TextEncoding.Utf8),
+            Opslag = "{
+                DAR_Husnummer(
+                    first: 2
+                    registreringstid: ""2025-03-23T12:00:00Z""
+                    virkningstid: ""2025-03-23T12:00:00Z""
+                    where: { id_lokalId: { eq: " & IdSomTekst & " } }
+                ) {
+                    nodes { id_lokalId adgangsadressebetegnelse }
+                }
+            }",
+            Svar = Json.Document(Web.Contents(
+                "https://graphql.datafordeler.dk/DAR/v3",
+                [
+                    ApiKeyName = "apiKey",
+                    Query = [query = Opslag],
+                    ManualStatusHandling = {400}
+                ]
+            )),
+            Fejl = Record.FieldOrDefault(Svar, "errors", {}),
+            Fund = if List.IsEmpty(Fejl) then Svar[data][DAR_Husnummer][nodes]
+                   else error Text.Combine(List.Transform(Fejl, each [message]), " | ")
+        in
+            if List.IsEmpty(Fund) then error "DAR fandt ingen post for dette ID på prøvens tidspunkt."
+            else if List.Count(Fund) <> 1 then error "DAR returnerede flere poster for samme ID."
+            else if Fund{0}[id_lokalId] <> id then error "DAR returnerede et andet ID end det søgte."
+            else Fund{0}[adgangsadressebetegnelse]
+in
+    if HusnummerId = null or HusnummerId = "" then null else FindAdresse(HusnummerId)
+```
+
+Kolonnen viser vejnavn, husnummer, eventuelt supplerende bynavn, postnummer og postby. En tom celle betyder, at BBR-rækken mangler en husnummerreference, eller at DAR-posten mangler adresseteksten. Viser cellen **Error**, kan du klikke på fejlen for at se årsagen.
+
+Koblingen og adressefeltet er beskrevet i [Datafordelerens eksempel, side 24](https://datafordeler.dk/media/5iyjgjvp/brugervejledning-transitionsguide-for-entitetsbaserede-graphql-tjenester.pdf#page=24) og i [DAR’s beskrivelse af Husnummer](https://grunddatamodel.datafordeler.dk/objekttypekatalog/Danmarks%20Adresseregister/Husnummer.html). Kilder læst 14. december 2026 kl. 11.16 CET.
