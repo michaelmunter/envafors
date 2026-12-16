@@ -460,7 +460,8 @@ let
                 else if List.AnyTrue(List.Transform(Anl[Value][BBRstatus], each Text.Trim(_ ?? "") = ""))
                     then "BBR-status mangler for et anlæg. Antal opførte anlæg er uafklaret."
                 else null,
-            Opfoerte = if Anlaegsfejl <> null then null else List.Count(List.Select(Anl[Value][BBRstatus], each _ = "6")),
+            OpfoertePoster = if Anl[HasError] then null else Table.SelectRows(Anl[Value], each [BBRstatus] = "6"),
+            Opfoerte = if Anlaegsfejl <> null then null else Table.RowCount(OpfoertePoster),
             Bemaerkninger = if not Gyldigt then {"Ugyldigt BFE-nummer"} else List.RemoveNulls({
                 if Adr[Adresse] = null then Adr[Adressestatus] else null,
                 if Byg[HasError] then "Bygningsopslag: " & Byg[Error][Message]
@@ -479,8 +480,8 @@ let
              AntalAnlaeg = AntalAnlaeg, OpfoerteAnlaeg = Opfoerte,
              Anlaegsstatus = if Anlaegsfejl <> null then Anlaegsfejl
                 else if AntalAnlaeg = 0 then "Ingen anlæg fundet"
-                else if Opfoerte < AntalAnlaeg then "Kontrollér anlæg med anden BBR-status" else "OK",
-             TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(Anl[Value], "Anlaegsadresse"),
+                else if Opfoerte < AntalAnlaeg then "Der findes også anlægsregistreringer med anden BBR-status" else "OK",
+             TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(OpfoertePoster, "Anlaegsadresse"),
              Bygningskontrol = if Byg[HasError] then "Bygningsopslag uafklaret"
                  else if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
                  else Jordkontrol[Value][Tekst]],
