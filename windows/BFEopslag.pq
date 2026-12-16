@@ -54,34 +54,51 @@ let
             HentGruppe = (gruppe as list) as list =>
                 let
                     Poster = List.Buffer(Hent("BBR", entitet, felt & ": { in: " & Literal(gruppe) & " }", felter)),
-                    Tjek = List.AllTrue(List.Transform(Poster, each List.Contains(gruppe, Record.Field(_, felt)))),
-                    Mangler = felt = "id_lokalId" and
-                        not List.IsEmpty(List.Difference(gruppe, List.Transform(Poster, each [id_lokalId])))
+                    Tjek = List.AllTrue(List.Transform(Poster, each List.Contains(gruppe, Record.Field(_, felt))))
                 in
-                    if not Tjek or Mangler then error ("Uoverensstemmelse i ID ved " & entitet) else Poster
+                    if not Tjek then error ("Uoverensstemmelse i ID ved " & entitet) else Poster
         in
             List.Buffer(List.Combine(List.Transform(Grupper, HentGruppe))),
     IdListe = (poster as list, felt as text) as list => List.Transform(poster, each Record.Field(_, felt)),
+    Livscyklus = [
+        #"1" = "Start", #"2" = "Projekteret", #"3" = "Under opførelse", #"4" = "Sagsgrund",
+        #"5" = "Oprettet", #"6" = "Opført", #"7" = "Gældende", #"8" = "Godkendt",
+        #"9" = "Afsluttet", #"10" = "Historisk", #"11" = "Fejlregistreret", #"12" = "Midlertidig afsluttet",
+        #"13" = "Delvis afsluttet", #"14" = "Henlagt", #"15" = "Modtaget", #"16" = "Under behandling",
+        #"17" = "Fejl", #"18" = "Udført", #"19" = "Foreløbig", #"20" = "BoM-sag modtaget",
+        #"21" = "BoM-sag under behandling", #"22" = "Fejl i BoM-sag", #"23" = "BoM-sag udført"
+    ],
+    Drift = [#"1" = "I drift", #"2" = "Ikke i drift"],
+    Kodetekst = (kode as nullable text, navne as record) as text =>
+        if Text.Trim(kode ?? "") = "" then "Ikke oplyst"
+        else kode & " - " & Record.FieldOrDefault(navne, kode, "Ukendt kode"),
+
+    // Hver søgevej kan lykkes uafhængigt. Bevar fund fra andre veje ved en fejl.
+    SamlVeje = (veje as list) as record =>
+        let
+            Svar = List.Buffer(List.Transform(veje, each
+                let t = try List.Buffer([Poster]), navn = [Navn]
+                in if t[HasError] then [Poster = {}, Fejl = navn & ": " & t[Error][Message]]
+                   else [Poster = t[Value], Fejl = null]))
+        in
+            [Poster = List.Combine(IdListe(Svar, "Poster")), Fejl = List.RemoveNulls(IdListe(Svar, "Fejl"))],
+
     BygFelter = "id_lokalId status grund jordstykke ejerlejlighed husnummer byg007Bygningsnummer byg021BygningensAnvendelse",
     BygningerVia = (felt as text, ider as list, vej as text) as list =>
-        let
-            Fund = Via("BBR_Bygning", felt, ider, BygFelter),
-            Opfoerte = if List.AnyTrue(List.Transform(Fund, each Text.Trim([status] ?? "") = ""))
-                then error "BBR-status mangler for en bygning. Antal opførte bygninger er uafklaret."
-                else List.Select(Fund, each [status] = "6")
-        in
-            List.Transform(Opfoerte, each Record.AddField(_, "Kobling", vej)),
-    // Hjælpetabellerne kan mangle livscyklusstatus. Deres tidsfiltre gælder altid.
+        List.Transform(Via("BBR_Bygning", felt, ider, BygFelter), each Record.AddField(_, "Kobling", vej)),
+
+    // Det er relationen til ejendommen, der skal gælde på opslagstidspunktet.
     Relationer = (entitet as text, felt as text, ider as list, andetFelt as text) as record =>
         let
             Poster = Via(entitet, felt, ider, felt & " " & andetFelt & " status"),
-            Aktuelle = List.Buffer(List.Select(Poster, each
-                if List.Contains({null, "7"}, [status]) then true
-                else if List.Contains({"9", "10", "11", "14"}, [status]) then false
-                else error ("Kontrollér relationsstatus " & [status] & " i " & entitet)))
+            Aktuelle = List.Select(Poster, each not List.Contains({"9", "10", "11", "14"}, [status])),
+            MedId = List.Select(Aktuelle, each Text.Trim(Record.Field(_, andetFelt) ?? "") <> ""),
+            Uafklaret = List.Count(MedId) <> List.Count(Aktuelle) or List.AnyTrue(List.Transform(Poster,
+                each not List.Contains({null, "7", "9", "10", "11", "14"}, [status])))
         in
-            [Ider = IdListe(Aktuelle, andetFelt), Kilder = IdListe(Aktuelle, felt), Note = if List.Contains(IdListe(Aktuelle, "status"), null)
-                then " (mindst én relation for BFE mangler status)" else ""],
+            [Ider = IdListe(MedId, andetFelt), Kilder = IdListe(MedId, felt), Uafklaret = Uafklaret,
+             Note = if Uafklaret then " (kontrollér relation til BFE)"
+                    else if List.Contains(IdListe(MedId, "status"), null) then " (mindst én relation for BFE mangler status)" else ""],
 
     Ejendomsdata = (bfe as text) as record =>
         let
@@ -96,28 +113,46 @@ let
                 else Typer{0},
             Ider = IdListe(Ejendomme, "id_lokalId"),
             Grunde = Via("BBR_Grund", "bestemtFastEjendom", Ider, "id_lokalId bestemtFastEjendom status"),
-            GrundIder = IdListe(List.Select(Grunde, each [status] = "7"), "id_lokalId"),
+            GrundIder = IdListe(List.Select(Grunde, each not List.Contains({"9", "10", "11", "14"}, [status])), "id_lokalId"),
             Bpfg = Relationer("BBR_BygningEjendomsrelation", "bygningPaaFremmedGrund", Ider, "bygning"),
             Enhedsrelation = Relationer("BBR_EnhedEjendomsrelation", "ejerlejlighed", Ider, "enhed"),
             Enheder = Via("BBR_Enhed", "id_lokalId", Enhedsrelation[Ider], "id_lokalId status bygning enh020EnhedensAnvendelse"),
-            EnhedsBygninger = IdListe(List.Select(Enheder, each List.Contains({"6", "7"}, [status])), "bygning"),
+            EnhedsBygninger = List.RemoveItems(IdListe(Enheder, "bygning"), {null, ""}),
             EgneBygninger = BygningerVia("ejerlejlighed", Ider, "Bygning tilknyttet ejerlejlighed"),
             Jord = Relationer("BBR_GrundJordstykke", "grund", GrundIder, "jordstykke"),
-            JordBygninger = BygningerVia("jordstykke", Jord[Ider], "Via jordstykke"),
-            Bygninger =
+            GrundByg = BygningerVia("grund", GrundIder, "På ejendommens grund"),
+            JordByg = BygningerVia("jordstykke", Jord[Ider], "Via jordstykke" & Jord[Note]),
+            BpfgByg = BygningerVia("id_lokalId", Bpfg[Ider], "Bygning på fremmed grund" & Bpfg[Note]),
+            EnhedByg = BygningerVia("id_lokalId", EnhedsBygninger, "Bygning med enhed i ejerlejlighed" & Enhedsrelation[Note]),
+            Byg = SamlVeje(
+                if Ejertype = "1" then {
+                    [Navn = "Grund", Poster = GrundByg], [Navn = "Jordstykke", Poster = JordByg]}
+                else if Ejertype = "2" then {
+                    [Navn = "Bygning på fremmed grund", Poster = BpfgByg]}
+                else if Ejertype = "3" then {
+                    [Navn = "Ejerlejlighed", Poster = EgneBygninger],
+                    [Navn = "Ejerlejlighedens enheder", Poster = EnhedByg]}
+                else error "Ukendt ejendomstype i BBR"),
+            ManglerId = (forventede as list, fund as list) as logical =>
+                not List.IsEmpty(List.Difference(List.Distinct(forventede), IdListe(fund, "id_lokalId"))),
+            Daekning = try (
                 if Ejertype = "1" then
-                    if List.IsEmpty(GrundIder) then error "Ingen gældende BBR-grund knyttet til BFE"
-                    else BygningerVia("grund", GrundIder, "På ejendommens grund")
-                else if Ejertype = "2" then BygningerVia("id_lokalId", Bpfg[Ider], "Bygning på fremmed grund" & Bpfg[Note])
-                else if Ejertype = "3" then List.Combine({
-                    EgneBygninger,
-                    BygningerVia("id_lokalId", EnhedsBygninger, "Bygning med enhed i ejerlejlighed" & Enhedsrelation[Note])})
-                else error "Ukendt ejendomstype i BBR"
+                    if List.IsEmpty(GrundIder) then "Ingen gældende, foreløbig eller sagsgrund knyttet til BFE"
+                    else if List.AnyTrue(List.Transform(Grunde, each not List.Contains({"4", "7", "9", "10", "11", "14", "19"}, [status])))
+                        then "BBR-grund med uafklaret status"
+                    else if Jord[Uafklaret] or not List.IsEmpty(List.Difference(GrundIder, Jord[Kilder]))
+                        then "Jordstykkereference mangler eller er uafklaret"
+                    else null
+                else if Ejertype = "2" and (Bpfg[Uafklaret] or ManglerId(Bpfg[Ider], BpfgByg)) then "Uafklaret bygningsrelation"
+                else if Ejertype = "3" and (Enhedsrelation[Uafklaret] or ManglerId(Enhedsrelation[Ider], Enheder) or
+                    List.Count(EnhedsBygninger) <> List.Count(Enheder) or ManglerId(EnhedsBygninger, EnhedByg))
+                    then "Uafklaret relation mellem ejerlejlighed, enhed og bygning"
+                else null)
         in
-            [Type = Ejertype, Ider = Ider, Grunde = GrundIder, Bygninger = Bygninger,
-             Jordstykker = Jord, JordBygninger = JordBygninger,
-             ManglendeJord = List.Count(List.Difference(List.Distinct(GrundIder), Jord[Kilder])),
-             EgneBygninger = EgneBygninger, Enheder = List.Select(Enheder, each List.Contains({"6", "7"}, [status]))],
+            [Type = Ejertype, Ider = Ider, Grunde = GrundIder, Bygninger = Byg[Poster], Bygningsfejl = Byg[Fejl],
+             Jordstykker = Jord, GrundBygninger = GrundByg, JordBygninger = JordByg, EgneBygninger = EgneBygninger,
+             Enheder = Enheder, Enhedsrelation = Enhedsrelation,
+             Daekning = if Daekning[HasError] then Daekning[Error][Message] else Daekning[Value]],
 
     FindAdresse = (id as nullable text, optional fuldAdresse as nullable logical) as record =>
         let
@@ -173,19 +208,16 @@ let
     SamlObjekter = (poster as list, felter as list, navne as list, idNavn as text) as table =>
         let
             Tabel = Table.FromRecords(poster, {"id_lokalId", "Kobling"} & felter),
-            Grupper = Table.Group(Tabel, {"id_lokalId"}, {
-                {"Post", (t) =>
-                    let varianter = Table.Distinct(Table.SelectColumns(t, felter))
-                    in if Table.RowCount(varianter) = 1 then varianter{0}
-                       else error ("Modstridende værdier for " & idNavn)},
-                {"Kobling", each Text.Combine(List.Sort(List.Distinct([Kobling])), " / ")}}),
-            Ud = Table.ExpandRecordColumn(Grupper, "Post", felter, navne)
+            // Samme værdier via flere veje er én række. Afvigende varianter bevares.
+            Grupper = Table.Group(Tabel, {"id_lokalId"} & felter, {
+                {"Kobling", each Text.Combine(List.Sort(List.Distinct([Kobling])), " / "), type text}}),
+            Navngivet = Table.RenameColumns(Grupper, {{"id_lokalId", idNavn}} & List.Zip({felter, navne}))
         in
-            Table.RenameColumns(Ud, {{"id_lokalId", idNavn}}),
+            Table.AddColumn(Navngivet, "BBRstatustekst", each Kodetekst([BBRstatus], Livscyklus), type text),
 
     Bygningsdetaljer = (e as record) as table =>
-        SamlObjekter(e[Bygninger], {"byg007Bygningsnummer", "byg021BygningensAnvendelse", "husnummer"},
-            {"Bygningsnummer", "Anvendelseskode", "HusnummerID"}, "BygningsID"),
+        SamlObjekter(e[Bygninger], {"byg007Bygningsnummer", "byg021BygningensAnvendelse", "husnummer", "status"},
+            {"Bygningsnummer", "Anvendelseskode", "HusnummerID", "BBRstatus"}, "BygningsID"),
 
     // BBR BygAnvendelse og EnhAnvendelse, hentet 16. december 2026.
     // Samme kode kan have forskellig betydning på en bygning og en enhed.
@@ -385,60 +417,71 @@ let
             #"1930" = "Sirene og mast med sirene", #"1935" = "Skilt", #"1940" = "Antenne og mast med antenne",
             #"1945" = "Dambrug", #"1950" = "Møddingsanlæg", #"1955" = "Andet teknisk anlæg",
             #"1960" = "(UDFASES) Ensilageanlæg", #"1965" = "Planlager", #"1970" = "Fortidsminde, historisk ruin"],
-    Anlaegsdetaljer = (e as record) as table =>
+    Anlaegsopslag = (e as record) as record =>
         let
             Felter = {"tek007Anlaegsnummer", "tek020Klassifikation", "status", "tek110Driftstatus", "husnummer"},
             AnlaegVia = (felt as text, ider as list, vej as text) as list =>
                 let poster = Via("BBR_TekniskAnlaeg", felt, ider, Text.Combine({"id_lokalId", felt} & Felter, " "))
                 in List.Transform(poster, each Record.AddField(_, "Kobling", vej)),
             Type = e[Type],
-            Direkte = if Type = "1" then
-                          let grunde = e[Grunde],
-                              jord = e[Jordstykker]
-                          in if List.IsEmpty(grunde) then error "Ingen gældende BBR-grund knyttet til BFE"
-                             else List.Combine({AnlaegVia("grund", grunde, "På ejendommens grund"),
-                                  AnlaegVia("jordstykke", jord[Ider], "På grundens jordstykke" & jord[Note])})
-                      else if Type = "2" then AnlaegVia("bygningPaaFremmedGrund", e[Ider], "Direkte på BPFG")
-                      else if Type = "3" then AnlaegVia("ejerlejlighed", e[Ider], "Direkte på ejerlejlighed")
-                      else error "Ukendt ejendomstype i BBR",
-            // En ejerlejligheds enhed giver ikke adgang til alle anlæg i den fælles bygning.
-            Bygninger = if Type = "3" then e[EgneBygninger]
-                        else if Type = "1" then List.Combine({e[Bygninger], e[JordBygninger]})
-                        else e[Bygninger],
-            BygIder = IdListe(Bygninger, "id_lokalId"),
-            BygEnheder = Via("BBR_Enhed", "bygning", BygIder, "bygning id_lokalId status"),
-            EnhedsIder = IdListe(List.Select(BygEnheder, each List.Contains({"6", "7"}, [status])), "id_lokalId") &
-                (if Type = "3" then IdListe(e[Enheder], "id_lokalId") else {}),
-            Fund = List.Combine({Direkte, AnlaegVia("bygning", BygIder, "Tilknyttet bygning"),
-                AnlaegVia("enhed", EnhedsIder, "Tilknyttet enhed")}),
+            Direkte = if Type = "1" then {
+                    [Navn = "Grund", Poster = AnlaegVia("grund", e[Grunde], "På ejendommens grund")],
+                    [Navn = "Jordstykke", Poster = AnlaegVia("jordstykke", e[Jordstykker][Ider], "På grundens jordstykke" & e[Jordstykker][Note])]}
+                else if Type = "2" then {
+                    [Navn = "BPFG", Poster = AnlaegVia("bygningPaaFremmedGrund", e[Ider], "Direkte på BPFG")]}
+                else if Type = "3" then {
+                    [Navn = "Ejerlejlighed", Poster = AnlaegVia("ejerlejlighed", e[Ider], "Direkte på ejerlejlighed")],
+                    [Navn = "Ejerlejlighedens enheder", Poster = AnlaegVia("enhed", e[Enhedsrelation][Ider], "På ejerlejlighedens enhed" & e[Enhedsrelation][Note])]}
+                else error "Ukendt ejendomstype i BBR",
+            // En enhed i en fælles bygning giver kun belæg for anlæg på den enhed.
+            BygIder = IdListe(if Type = "3" then e[EgneBygninger] else e[Bygninger], "id_lokalId"),
+            Enheder = Via("BBR_Enhed", "bygning", BygIder, "bygning id_lokalId"),
+            Fund = SamlVeje(Direkte & {
+                [Navn = "Bygning", Poster = AnlaegVia("bygning", BygIder, "Tilknyttet bygning")],
+                [Navn = "Enhed", Poster = AnlaegVia("enhed", IdListe(Enheder, "id_lokalId"), "Tilknyttet enhed")]}),
             Navne = {"Anlaegsnummer", "Klassifikation", "BBRstatus", "Driftskode", "HusnummerID"},
-            Samlet = SamlObjekter(Fund, Felter, Navne, "AnlaegsID")
-        in
-            Table.AddColumn(Samlet, "Anlægstype", each
+            Samlet = SamlObjekter(Fund[Poster], Felter, Navne, "AnlaegsID"),
+            MedDrift = Table.AddColumn(Samlet, "Driftstekst", each Kodetekst([Driftskode], Drift), type text),
+            MedType = Table.AddColumn(MedDrift, "Anlægstype", each
                 if [Klassifikation] = null then "Klassifikation mangler"
-                else Record.FieldOrDefault(Anlaegstyper, [Klassifikation], "Ukendt kode " & [Klassifikation]), type text),
-
-    TjekJordstykker = (e as record, byg as table) as record =>
-        if e[Type] <> "1" then [Tekst = "Kun for samlet fast ejendom", Afvigelse = false]
-        else let
-            Jord = e[Jordstykker],
-            Kontrol = if List.IsEmpty(Jord[Ider]) then error "Ingen jordstykkereference i BBR"
-                      else e[JordBygninger],
-            Ekstra = List.Difference(List.Distinct(IdListe(Kontrol, "id_lokalId")), byg[BygningsID]),
-            KunGrund = List.Difference(byg[BygningsID], IdListe(Kontrol, "id_lokalId")),
-            Resultat =
-                if e[ManglendeJord] > 0 then [Tekst = "Jordstykkereference mangler for " & Text.From(e[ManglendeJord]) & " grund(e)", Afvigelse = true]
-                else if List.IsEmpty(Ekstra) and List.IsEmpty(KunGrund) then
-                    [Tekst = "Samme bygnings-ID via grund og jordstykke" & Jord[Note], Afvigelse = false]
-                else [Tekst = "Forskellige bygninger ved de to opslag (" & Text.From(List.Count(Ekstra)) & " kun via jordstykke, " &
-                        Text.From(List.Count(KunGrund)) & " kun via grund)" & Jord[Note], Afvigelse = true]
+                else Record.FieldOrDefault(Anlaegstyper, [Klassifikation], "Ukendt kode " & [Klassifikation]), type text)
         in
-            Resultat,
+            [Detaljer = MedType, Fejl = Fund[Fejl]],
+
+    TjekJordstykker = (e as record) as record =>
+        if e[Type] <> "1" then [Tekst = "Kun for samlet fast ejendom", Afvigelse = false, OpfoerteAfviger = false]
+        else let
+            Grund = List.Distinct(IdListe(e[GrundBygninger], "id_lokalId")),
+            Jord = List.Distinct(IdListe(e[JordBygninger], "id_lokalId")),
+            Ekstra = List.Difference(Jord, Grund),
+            KunGrund = List.Difference(Grund, Jord),
+            Afvigelse = not List.IsEmpty(Ekstra) or not List.IsEmpty(KunGrund),
+            OpfoerteIder = (poster as list) as list => List.Distinct(IdListe(List.Select(poster, each [status] = "6"), "id_lokalId")),
+            Grund6 = OpfoerteIder(e[GrundBygninger]),
+            Jord6 = OpfoerteIder(e[JordBygninger])
+        in
+            [Tekst = (if Afvigelse then "Forskellige bygninger ved de to opslag (" & Text.From(List.Count(Ekstra)) &
+                " kun via jordstykke, " & Text.From(List.Count(KunGrund)) & " kun via grund)"
+                else "Samme bygnings-ID via grund og jordstykke") & e[Jordstykker][Note], Afvigelse = Afvigelse,
+             OpfoerteAfviger = not List.IsEmpty(List.Difference(Grund6, Jord6)) or not List.IsEmpty(List.Difference(Jord6, Grund6))],
 
     Kontroller = (t as table) as table =>
         let resultat = Table.Buffer(t)
         in if Table.IsEmpty(Table.SelectRowsWithErrors(resultat)) then resultat
-           else error "Kontrollér BBR-data: modstridende værdier eller en fejl i en række",
+           else error "Kontrollér BBR-data: fejl i en række",
+
+    Bestand = (detaljer as table, id as text) as record =>
+        let
+            Ider = List.Distinct(Table.Column(detaljer, id)),
+            Opfoerte = List.Distinct(Table.Column(Table.SelectRows(detaljer, each [BBRstatus] = "6"), id)),
+            Ukendt = List.AnyTrue(List.Transform(detaljer[BBRstatus], each not Record.HasFields(Livscyklus, _ ?? ""))),
+            Varianter = Table.RowCount(detaljer) > List.Count(Ider),
+            AndenStatus = if Varianter then Table.Column(Table.SelectRows(detaljer, each [BBRstatus] <> "6"), id) else {},
+            Modstrid = not List.IsEmpty(List.Intersect({Opfoerte, AndenStatus})),
+            Uafklaret = List.RemoveNulls({if Ukendt then "BBR-status mangler eller er ukendt" else null,
+                if Modstrid then "Samme BBR-ID står både som opført og med en anden status" else null})
+        in
+            [Alle = List.Count(Ider), Opfoerte = List.Count(Opfoerte), Uafklaret = Uafklaret, Varianter = Varianter],
 
     Opslag = (bfe as text) as record =>
         let
@@ -446,44 +489,48 @@ let
             Adr = if Gyldigt then Ejendomsadresse(bfe) else [Adresse = null, Adressestatus = "Ugyldigt BFE-nummer"],
             Ejendom = if Gyldigt then Ejendomsdata(bfe) else error "Ugyldigt BFE-nummer",
             Byg = try Kontroller(Bygningsdetaljer(Ejendom)),
-            Anl = try Kontroller(Anlaegsdetaljer(Ejendom)),
-            Anvendelse = try (
-                if Ejendom[Type] = "3" then Anvendelsestekst(IdListe(Ejendom[Enheder], "enh020EnhedensAnvendelse"), Enhedsanvendelser)
-                else Anvendelsestekst(Byg[Value][Anvendelseskode], Bygningsanvendelser)),
-            Antal = if Byg[HasError] then null else Table.RowCount(Byg[Value]),
-            Delvis = if Anl[HasError] then false else Ejendom[Type] = "1" and Ejendom[ManglendeJord] > 0,
-            AntalAnlaeg = if Anl[HasError] or Delvis then null else Table.RowCount(Anl[Value]),
-            Jordkontrol = try (let k = TjekJordstykker(Ejendom, Byg[Value]) in
+            Anlaegsdata = Anlaegsopslag(Ejendom),
+            Anl = try Kontroller(Anlaegsdata[Detaljer]),
+            Jordkontrol = try (let k = TjekJordstykker(Ejendom) in
                 if Value.Is(k[Tekst], type text) then k else error "Uventet kontroltekst"),
-            Anlaegsfejl = if Anl[HasError] then Anl[Error][Message]
-                else if Delvis then "Delvist anlægsopslag: jordstykkereference mangler"
-                else if List.AnyTrue(List.Transform(Anl[Value][BBRstatus], each Text.Trim(_ ?? "") = ""))
-                    then "BBR-status mangler for et anlæg. Antal opførte anlæg er uafklaret."
-                else null,
-            OpfoertePoster = if Anl[HasError] then null else Table.SelectRows(Anl[Value], each [BBRstatus] = "6"),
-            Opfoerte = if Anlaegsfejl <> null then null else Table.RowCount(OpfoertePoster),
-            Bemaerkninger = if not Gyldigt then {"Ugyldigt BFE-nummer"} else List.RemoveNulls({
+            Jordnote = if Jordkontrol[HasError] then "Bygningskontrol: " & Jordkontrol[Error][Message]
+                else if Jordkontrol[Value][Afvigelse] then Jordkontrol[Value][Tekst] else null,
+            BygKontrol = if Jordkontrol[HasError] or Jordkontrol[Value][OpfoerteAfviger] then Jordnote else null,
+            Daekning = Ejendom[Bygningsfejl] & List.RemoveNulls({Ejendom[Daekning]}),
+            BygBestand = if Byg[HasError] then null else Bestand(Byg[Value], "BygningsID"),
+            AnlBestand = if Anl[HasError] then null else Bestand(Anl[Value], "AnlaegsID"),
+            Bygningsnoter = if Byg[HasError] then {Byg[Error][Message]} else List.Distinct(Daekning & List.RemoveNulls({BygKontrol}) & BygBestand[Uafklaret]),
+            Anlaegsveje = if Anl[HasError] then {Anl[Error][Message]} else List.Distinct(Daekning & Anlaegsdata[Fejl]),
+            Anlaegsnoter = if Anl[HasError] then Anlaegsveje else Anlaegsveje & AnlBestand[Uafklaret],
+            Antal = if List.IsEmpty(Bygningsnoter) then BygBestand[Opfoerte] else null,
+            AntalAnlaeg = if List.IsEmpty(Anlaegsveje) then AnlBestand[Alle] else null,
+            Opfoerte = if List.IsEmpty(Anlaegsnoter) then AnlBestand[Opfoerte] else null,
+            Anvendelse = try (
+                if Ejendom[Type] = "3" then Anvendelsestekst(IdListe(List.Select(Ejendom[Enheder],
+                    each List.Contains({"6", "7"}, [status])), "enh020EnhedensAnvendelse"), Enhedsanvendelser)
+                else Anvendelsestekst(Table.SelectRows(Byg[Value], each [BBRstatus] = "6")[Anvendelseskode], Bygningsanvendelser)),
+            Bemaerkninger = if not Gyldigt then {"Ugyldigt BFE-nummer"} else List.Distinct(List.RemoveNulls({
                 if Adr[Adresse] = null then Adr[Adressestatus] else null,
-                if Byg[HasError] then "Bygningsopslag: " & Byg[Error][Message]
-                    else if Jordkontrol[HasError] then "Bygningskontrol: " & Jordkontrol[Error][Message]
-                    else if Jordkontrol[Value][Afvigelse] then Jordkontrol[Value][Tekst] else null,
-                Anlaegsfejl,
+                if Jordnote <> BygKontrol then Jordnote else null,
+                if not Byg[HasError] and BygBestand[Varianter] then "Samme bygnings-ID har flere varianter. Se Bygninger" else null,
+                if not Anl[HasError] and AnlBestand[Varianter] then "Samme anlægs-ID har flere varianter. Se Tekniske anlæg" else null,
+                if Antal = null then "Antal opførte bygninger uafklaret: " & Text.Combine(Bygningsnoter, ". ") else null,
+                if Opfoerte = null then "Antal opførte anlæg uafklaret: " & Text.Combine(Anlaegsnoter, ". ") else null,
                 if Anvendelse[HasError] then (if Byg[HasError] then null else "Anvendelse: " & Anvendelse[Error][Message])
-                    else if Anvendelse[Value] = null and (Antal > 0 or Ejendom[Type] = "3")
-                         then "Anvendelse uoplyst i BBR" else null}),
+                    else if Anvendelse[Value] = null and ((Antal <> null and Antal > 0) or Ejendom[Type] = "3")
+                         then "Anvendelse uoplyst i BBR" else null})),
             Note = if List.IsEmpty(Bemaerkninger) then null else Text.Combine(Bemaerkninger, ". ")
         in
             [Adresse = Adr[Adresse], Bemærkning = Note, Anvendelse = if Anvendelse[HasError] then null else Anvendelse[Value],
-             Antal = Antal, Opslagsstatus = if Byg[HasError] then Byg[Error][Message]
+             Antal = Antal, Opslagsstatus = if Antal = null then Text.Combine(Bygningsnoter, ". ")
                 else if Antal = 0 then "Ingen opførte bygninger fundet" else "OK",
              Bygninger = if Byg[HasError] then null else MedAdresse(Byg[Value], "Bygningsadresse"),
              AntalAnlaeg = AntalAnlaeg, OpfoerteAnlaeg = Opfoerte,
-             Anlaegsstatus = if Anlaegsfejl <> null then Anlaegsfejl
+             Anlaegsstatus = if Opfoerte = null then Text.Combine(Anlaegsnoter, ". ")
                 else if AntalAnlaeg = 0 then "Ingen anlæg fundet"
-                else if Opfoerte < AntalAnlaeg then "Der findes også anlægsregistreringer med anden BBR-status" else "OK",
-             TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(OpfoertePoster, "Anlaegsadresse"),
-             Bygningskontrol = if Byg[HasError] then "Bygningsopslag uafklaret"
-                 else if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
+                else if Opfoerte < AntalAnlaeg then "Der findes anlægsregistreringer med anden BBR-status" else "OK",
+             TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(Anl[Value], "Anlaegsadresse"),
+             Bygningskontrol = if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
                  else Jordkontrol[Value][Tekst]],
 
     Input = Table.FromColumns({Valgte}, type table [BFE = text]),
