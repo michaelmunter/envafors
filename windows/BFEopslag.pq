@@ -23,7 +23,9 @@ let
                     Indstillinger = [ApiKeyName = "apiKey", Query = [query = Query], ManualStatusHandling = {400}],
                     WebSvar = try (if register = "BBR"
                         then Web.Contents("https://graphql.datafordeler.dk/BBR/v3", Indstillinger)
-                        else Web.Contents("https://graphql.datafordeler.dk/DAR/v3", Indstillinger)),
+                        else if register = "DAR" then Web.Contents("https://graphql.datafordeler.dk/DAR/v3", Indstillinger)
+                        else if register = "EBR" then Web.Contents("https://graphql.datafordeler.dk/EBR/v1", Indstillinger)
+                        else error ("Ukendt register " & register)),
                     Svar = if WebSvar[HasError] then
                                error (register & ": " & Text.BeforeDelimiter(WebSvar[Error][Message] & "https://", "https://"))
                            else Json.Document(WebSvar[Value]),
@@ -64,7 +66,9 @@ let
     BygningerVia = (felt as text, ider as list, vej as text) as list =>
         let
             Fund = Via("BBR_Bygning", felt, ider, BygFelter),
-            Opfoerte = List.Select(Fund, each [status] = "6")
+            Opfoerte = if List.AnyTrue(List.Transform(Fund, each Text.Trim([status] ?? "") = ""))
+                then error "BBR-status mangler for en bygning. Antal opførte bygninger er uafklaret."
+                else List.Select(Fund, each [status] = "6")
         in
             List.Transform(Opfoerte, each Record.AddField(_, "Kobling", vej)),
     // Hjælpetabellerne kan mangle livscyklusstatus. Deres tidsfiltre gælder altid.
@@ -95,7 +99,7 @@ let
             GrundIder = IdListe(List.Select(Grunde, each [status] = "7"), "id_lokalId"),
             Bpfg = Relationer("BBR_BygningEjendomsrelation", "bygningPaaFremmedGrund", Ider, "bygning"),
             Enhedsrelation = Relationer("BBR_EnhedEjendomsrelation", "ejerlejlighed", Ider, "enhed"),
-            Enheder = Via("BBR_Enhed", "id_lokalId", Enhedsrelation[Ider], "id_lokalId status bygning"),
+            Enheder = Via("BBR_Enhed", "id_lokalId", Enhedsrelation[Ider], "id_lokalId status bygning enh020EnhedensAnvendelse"),
             EnhedsBygninger = IdListe(List.Select(Enheder, each List.Contains({"6", "7"}, [status])), "bygning"),
             EgneBygninger = BygningerVia("ejerlejlighed", Ider, "Bygning tilknyttet ejerlejlighed"),
             Jord = Relationer("BBR_GrundJordstykke", "grund", GrundIder, "jordstykke"),
@@ -115,28 +119,53 @@ let
              ManglendeJord = List.Count(List.Difference(List.Distinct(GrundIder), Jord[Kilder])),
              EgneBygninger = EgneBygninger, Enheder = List.Select(Enheder, each List.Contains({"6", "7"}, [status]))],
 
-    FindAdresse = (id as nullable text) as record =>
+    FindAdresse = (id as nullable text, optional fuldAdresse as nullable logical) as record =>
         let
-            Fund = List.Buffer(Hent("DAR", "DAR_Husnummer", "id_lokalId: { eq: " & Literal(id) & " }",
-                "id_lokalId adgangsadressebetegnelse status")),
-            Match = if List.Count(Fund) = 1 then Fund{0} else null
+            Entitet = if fuldAdresse = true then "DAR_Adresse" else "DAR_Husnummer",
+            Felt = if fuldAdresse = true then "adressebetegnelse" else "adgangsadressebetegnelse",
+            Fund = List.Buffer(Hent("DAR", Entitet, "id_lokalId: { eq: " & Literal(id) & " }", "id_lokalId status " & Felt)),
+            Match = if List.Count(Fund) = 1 then Fund{0} else null,
+            Tekst = if Match = null then null else Record.Field(Match, Felt)
         in
-            if id = null or id = "" then [Bygningsadresse = null, Adressestatus = "Husnummer-ID mangler"]
-            else if List.IsEmpty(Fund) then [Bygningsadresse = null, Adressestatus = "Ingen DAR-post"]
+            if id = null or id = "" then [Adresse = null, Adressestatus = "Husnummer-ID mangler"]
+            else if List.IsEmpty(Fund) then [Adresse = null, Adressestatus = "Ingen DAR-post"]
             else if Match = null or Match[id_lokalId] <> id then error "Uventet ID eller flere DAR-poster"
-            else if Match[status] <> "3" then [Bygningsadresse = null, Adressestatus = "Kontrollér DAR-status " & Text.From(Match[status] ?? "ukendt")]
-            else [Bygningsadresse = Match[adgangsadressebetegnelse],
-                  Adressestatus = if Match[adgangsadressebetegnelse] = null then "Adressetekst mangler" else "OK"],
+            else if Match[status] <> "3" then [Adresse = null, Adressestatus = "Kontrollér DAR-status " & Text.From(Match[status] ?? "ukendt")]
+            else if Text.Trim(Tekst ?? "") = "" then [Adresse = null, Adressestatus = "Adressetekst mangler"]
+            else [Adresse = Tekst, Adressestatus = "OK"],
+
+    Ejendomsadresse = (bfe as text) as record =>
+        let
+            Fund = List.Buffer(Hent("EBR", "EBR_Ejendomsbeliggenhed",
+                "bestemtFastEjendomBFENr: { eq: " & Literal(bfe) & " }, status: { eq: ""gældende"" }",
+                "bestemtFastEjendomBFENr adresseLokalId husnummerLokalId betegnelse")),
+            Post = if List.IsEmpty(Fund) then error "Ingen gældende ejendomsbeliggenhed i EBR"
+                   else if List.Count(Fund) <> 1 or Fund{0}[bestemtFastEjendomBFENr] <> bfe
+                       then error "Uventet BFE eller flere gældende ejendomsbeliggenheder i EBR"
+                   else Fund{0},
+            AdresseId = Text.Trim(Post[adresseLokalId] ?? ""),
+            HusnummerId = Text.Trim(Post[husnummerLokalId] ?? ""),
+            Betegnelse = Text.Trim(Post[betegnelse] ?? ""),
+            Svar = if AdresseId <> "" and HusnummerId <> "" then error "EBR udpeger både en adresse og et husnummer"
+                   else if AdresseId <> "" then FindAdresse(AdresseId, true)
+                   else if HusnummerId <> "" then FindAdresse(HusnummerId)
+                   else if Betegnelse <> "" then [Adresse = Betegnelse, Adressestatus = "Beliggenhedsbetegnelse fra EBR"]
+                   else [Adresse = null, Adressestatus = "Adresse og beliggenhedsbetegnelse mangler i EBR"],
+            // Evaluer begge felter inden for try, så en tjenestefejl kun rammer adressen.
+            Tjek = try (if Value.Is(Svar[Adresse], type nullable text) and Value.Is(Svar[Adressestatus], type text)
+                       then Svar else error "Uventet svar på ejendommens adresse")
+        in
+            if Tjek[HasError] then [Adresse = null, Adressestatus = Tjek[Error][Message]] else Tjek[Value],
 
     MedAdresse = (t as table, navn as text) as table =>
         let
             MedDAR = Table.AddColumn(t, "DAR", each
                 let h = [HusnummerID], a = try (
                     let r = FindAdresse(h) in
-                        if Value.Is(r[Adressestatus], type text) and Value.Is(r[Bygningsadresse], type nullable text)
+                        if Value.Is(r[Adressestatus], type text) and Value.Is(r[Adresse], type nullable text)
                         then r else error "DAR returnerede uventede feltværdier")
-                in if a[HasError] then [Bygningsadresse = null, Adressestatus = "DAR-opslag fejlede: " & a[Error][Message]] else a[Value]),
-            Adresse = Table.AddColumn(MedDAR, navn, each [DAR][Bygningsadresse], type nullable text),
+                in if a[HasError] then [Adresse = null, Adressestatus = "DAR-opslag fejlede: " & a[Error][Message]] else a[Value]),
+            Adresse = Table.AddColumn(MedDAR, navn, each [DAR][Adresse], type nullable text),
             MedStatus = Table.AddColumn(Adresse, "Adressestatus", each [DAR][Adressestatus], type text)
         in
             Table.RemoveColumns(MedStatus, {"DAR"}),
@@ -157,6 +186,188 @@ let
     Bygningsdetaljer = (e as record) as table =>
         SamlObjekter(e[Bygninger], {"byg007Bygningsnummer", "byg021BygningensAnvendelse", "husnummer"},
             {"Bygningsnummer", "Anvendelseskode", "HusnummerID"}, "BygningsID"),
+
+    // BBR BygAnvendelse og EnhAnvendelse, hentet 16. december 2026.
+    // Samme kode kan have forskellig betydning på en bygning og en enhed.
+    // https://teknik.bbr.dk/kodelister/0/1/0/BygAnvendelse
+    // https://teknik.bbr.dk/kodelister/0/1/0/EnhAnvendelse
+    FaellesAnvendelser = [
+            #"110" = "Stuehus til landbrugsejendom",
+            #"120" = "Fritliggende enfamiliehus",
+            #"121" = "Sammenbygget enfamiliehus",
+            #"122" = "Fritliggende enfamiliehus i tæt-lav bebyggelse",
+            #"131" = "Række-, kæde- og klyngehus",
+            #"132" = "Dobbelthus",
+            #"211" = "Stald til svin",
+            #"212" = "Stald til kvæg, får mv.",
+            #"213" = "Stald til fjerkræ",
+            #"214" = "Minkhal",
+            #"215" = "Væksthus",
+            #"216" = "Lade til foder, afgrøder mv.",
+            #"217" = "Maskinhus,  garage mv.",
+            #"218" = "Lade til halm, hø mv.",
+            #"223" = "Værksted",
+            #"315" = "Havneanlæg",
+            #"319" = "Andet transportanlæg",
+            #"324" = "Butikscenter",
+            #"325" = "Tankstation",
+            #"331" = "Hotel, kro eller konferencecenter med overnatning",
+            #"332" = "Bed & breakfast mv.",
+            #"333" = "Restaurant, café og konferencecenter uden overnatning",
+            #"334" = "Privat servicevirksomhed som frisør, vaskeri, netcafé mv.",
+            #"411" = "Biograf, teater, koncertsted mv.",
+            #"412" = "Museum",
+            #"413" = "Bibliotek",
+            #"415" = "Forsamlingshus",
+            #"416" = "Forlystelsespark",
+            #"421" = "Grundskole",
+            #"422" = "Universitet",
+            #"431" = "Hospital og sygehus",
+            #"432" = "Hospice, behandlingshjem mv.",
+            #"433" = "Sundhedscenter, lægehus, fødeklinik mv.",
+            #"441" = "Daginstitution",
+            #"442" = "Servicefunktion på døgninstitution",
+            #"443" = "Kaserne",
+            #"444" = "Fængsel, arresthus mv.",
+            #"521" = "Feriecenter, center til campingplads mv.",
+            #"532" = "Svømmehal",
+            #"533" = "Idrætshal",
+            #"534" = "Tribune i forbindelse med stadion",
+            #"540" = "Kolonihavehus",
+            #"585" = "Anneks i tilknytning til fritids- og sommerhus"
+        ],
+    Bygningsanvendelser = Record.Combine({FaellesAnvendelser, [
+            #"130" = "(UDFASES) Række-, kæde-, eller dobbelthus (lodret adskillelse mellem enhederne).",
+            #"140" = "Etagebolig-bygning, flerfamiliehus eller to-familiehus",
+            #"150" = "Kollegium",
+            #"160" = "Boligbygning til døgninstitution",
+            #"185" = "Anneks i tilknytning til helårsbolig.",
+            #"190" = "Anden bygning til helårsbeboelse",
+            #"210" = "(UDFASES) Bygning til erhvervsmæssig produktion vedrørende landbrug, gartneri, råstofudvinding o. lign",
+            #"219" = "Anden bygning til landbrug mv.",
+            #"220" = "(UDFASES) Bygning til erhvervsmæssig produktion vedrørende industri, håndværk m.v. (fabrik, værksted o.lign.)",
+            #"221" = "Bygning til industri med integreret produktionsapparat",
+            #"222" = "Bygning til industri uden integreret produktionsapparat",
+            #"229" = "Anden bygning til produktion",
+            #"230" = "(UDFASES) El-, gas-, vand- eller varmeværk, forbrændingsanstalt m.v.",
+            #"231" = "Bygning til energiproduktion",
+            #"232" = "Bygning til energidistribution",
+            #"233" = "Bygning til vandforsyning",
+            #"234" = "Bygning til håndtering af affald og spildevand",
+            #"239" = "Anden bygning til energiproduktion og forsyning",
+            #"290" = "(UDFASES) Anden bygning til landbrug, industri etc.",
+            #"310" = "(UDFASES) Transport- og garageanlæg (fragtmandshal, lufthavnsbygning, banegårdsbygning, parkeringshus). Garage med plads til et eller to køretøjer registreres med anvendelseskode 910",
+            #"311" = "Bygning til jernbane- og busdrift",
+            #"312" = "Bygning til luftfart",
+            #"313" = "Bygning til parkering- og transportanlæg",
+            #"314" = "Bygning til parkering af flere end to køretøjer i tilknytning til boliger",
+            #"320" = "(UDFASES) Bygning til kontor, handel, lager, herunder offentlig administration",
+            #"321" = "Bygning til kontor",
+            #"322" = "Bygning til detailhandel",
+            #"323" = "Bygning til lager",
+            #"329" = "Anden bygning til kontor, handel og lager",
+            #"330" = "(UDFASES) Bygning til hotel, restaurant, vaskeri, frisør og anden servicevirksomhed",
+            #"339" = "Anden bygning til serviceerhverv",
+            #"390" = "(UDFASES) Anden bygning til transport, handel etc",
+            #"410" = "(UDFASES) Bygning til biograf, teater, erhvervsmæssig udstilling, bibliotek, museum, kirke o. lign.",
+            #"414" = "Kirke eller anden bygning til trosudøvelse for statsanerkendte trossamfund",
+            #"419" = "Anden bygning til kulturelle formål",
+            #"420" = "(UDFASES) Bygning til undervisning og forskning (skole, gymnasium, forskningslabratorium o.lign.).",
+            #"429" = "Anden bygning til undervisning og forskning",
+            #"430" = "(UDFASES) Bygning til hospital, sygehjem, fødeklinik o. lign.",
+            #"439" = "Anden bygning til sundhedsformål",
+            #"440" = "(UDFASES) Bygning til daginstitution",
+            #"449" = "Anden bygning til institutionsformål",
+            #"451" = "Beskyttelsesrum",
+            #"490" = "(UDFASES) Bygning til anden institution, herunder kaserne, fængsel o. lign.",
+            #"510" = "Sommerhus",
+            #"520" = "(UDFASES) Bygning til feriekoloni, vandrehjem o.lign. bortset fra sommerhus",
+            #"522" = "Bygning med ferielejligheder til erhvervsmæssig udlejning",
+            #"523" = "Bygning med ferielejligheder til eget brug",
+            #"529" = "Anden bygning til ferieformål",
+            #"530" = "(UDFASES) Bygning i forbindelse med idrætsudøvelse (klubhus, idrætshal, svømmehal o. lign.)",
+            #"531" = "Klubhus i forbindelse med fritid og idræt",
+            #"535" = "Bygning til træning og opstaldning af heste",
+            #"539" = "Anden bygning til idrætformål",
+            #"590" = "Anden bygning til fritidsformål",
+            #"910" = "Garage",
+            #"920" = "Carport",
+            #"930" = "Udhus",
+            #"940" = "Drivhus",
+            #"950" = "Fritliggende overdækning",
+            #"960" = "Fritliggende udestue",
+            #"970" = "Tiloversbleven landbrugsbygning",
+            #"990" = "Faldefærdig bygning",
+            #"999" = "Ukendt bygning"
+        ]}),
+    Enhedsanvendelser = Record.Combine({FaellesAnvendelser, [
+            #"130" = "(UDFASES) Række-, kæde- eller dobbelthus (lodret adskillelse mellem enhederne).",
+            #"140" = "Bolig i etageejendom, flerfamiliehus eller to-familiehus",
+            #"150" = "Kollegiebolig",
+            #"160" = "Bolig i døgninstitution",
+            #"185" = "Anneks i tilknytning til helårsbolig",
+            #"190" = "Anden enhed til helårsbeboelse",
+            #"210" = "(UDFASES) Erhvervsmæssig produktion vedrørende landbrug, skovbrug, gartneri, råstofudvinding og lign.",
+            #"219" = "Anden enhed til landbrug mv.",
+            #"220" = "(UDFASES) Erhvervsmæssig produktion vedrørende industri, håndværk m.v. (fabrik, værksted o. lign.)",
+            #"221" = "Enhed til industri med integreret produktionsapparat",
+            #"222" = "Enhed til industri uden integreret produktionsapparat",
+            #"229" = "Anden enhed til produktion",
+            #"230" = "(UDFASES) El-, gas-, vand- eller varmeværk, forbrændingsanstalt o. lign.",
+            #"231" = "Enhed til energiproduktion",
+            #"232" = "Enhed til energidistribution",
+            #"233" = "Enhed til vandforsyning",
+            #"234" = "Enhed til håndtering af affald og spildevand",
+            #"239" = "Anden enhed til energiproduktion og forsyning",
+            #"290" = "(UDFASES) Anden enhed til produktion og lager i forbindelse med landbrug, industri o. lign.",
+            #"310" = "(UDFASES) Transport- og garageanlæg (fragtmandshal, lufthavnsbygning,banegårdsbygning o. lign.)",
+            #"311" = "Enhed til jernbane- og busdrift",
+            #"312" = "Enhed til luftfart",
+            #"313" = "Enhed til parkerings- og transportanlæg",
+            #"314" = "Enhed til parkering af flere end to køretøjer i tilknytning til boliger",
+            #"320" = "(UDFASES) Engroshandel og lager.",
+            #"321" = "Enhed til kontor",
+            #"322" = "Enhed til detailhandel",
+            #"323" = "Enhed til lager",
+            #"329" = "Anden enhed til kontor, handel og lager",
+            #"330" = "(UDFASES) Detailhandel m.v.",
+            #"339" = "Anden enhed til serviceerhverv",
+            #"340" = "(UDFASES) Pengeinstitut, forsikringsvirksomhed m.v.",
+            #"350" = "(UDFASES) Kontor og liberale erhverv bortset fra offentlig administration  (kontorer for advokater, rådgivende ingeniører, klinikker o.lign.)",
+            #"360" = "(UDFASES) Offentlig administration.",
+            #"370" = "(UDFASES) Hotel, restauration, vaskeri, frisør og anden servicevirksomhed.",
+            #"390" = "(UDFASES) Anden enhed til handel, transport etc.",
+            #"410" = "(UDFASES) Biograf, teater, erhvervsmæssig udstilling m.v.",
+            #"414" = "Kirke eller anden enhed til trosudøvelse for statsanerkendte trossamfund",
+            #"419" = "Anden enhed til kulturelle formål",
+            #"420" = "(UDFASES) Bibliotek, museum, kirke o. lign.",
+            #"429" = "Anden enhed til undervisning og forskning",
+            #"430" = "(UDFASES) Undervisning og forskning (skole, gymnasium, forskningslaboratorium).",
+            #"439" = "Anden enhed til sundhedsformål",
+            #"440" = "(UDFASES) Hospital, fødeklinik o. lign.",
+            #"449" = "Anden enhed til institutionsformål",
+            #"450" = "(UDFASES) Daginstitution.",
+            #"451" = "Enhed til beskyttelsesrum",
+            #"490" = "(UDFASES) Anden institution, herunder kaserne, fængsel m.v.",
+            #"510" = "Sommerhus.",
+            #"520" = "(UDFASES) Enhed til feriekoloni, vandrehjem o.lign. bortset fra sommerhus",
+            #"522" = "Ferielejlighed til erhvervsmæssig udlejning",
+            #"523" = "Ferielejlighed til eget brug",
+            #"529" = "Anden enhed til ferieformål",
+            #"530" = "(UDFASES) Enhed i forbindelse med idrætsudøvelse (klubhus, idrætshal, svømmehal o. lign.).",
+            #"531" = "Klubhus i forbindelse med fritid- og idræt",
+            #"535" = "Enhed til træning og opstaldning af heste",
+            #"539" = "Anden enhed til idrætsformål",
+            #"590" = "Anden enhed til fritidsformål"
+        ]}),
+    Anvendelsestekst = (vaerdier as list, betegnelser as record) as nullable text =>
+        let
+            Koder = List.Transform(vaerdier, each if _ = null then "" else Text.Trim(Text.From(_))),
+            Kendte = List.Sort(List.Distinct(List.RemoveItems(Koder, {""})), Comparer.Ordinal),
+            Tekster = List.Distinct(List.Transform(Kendte, each Record.FieldOrDefault(betegnelser, _, "Ukendt kode " & _))),
+            MedUoplyst = if List.Contains(Koder, "") then Tekster & {"Uoplyst"} else Tekster
+        in
+            if List.IsEmpty(Kendte) then null else Text.Combine(MedUoplyst, " / "),
 
     // BBR Klassifikation, kontrolleret 16. december 2026. Bevar også nye koder.
     Anlaegstyper = [
@@ -207,19 +418,22 @@ let
                 if [Klassifikation] = null then "Klassifikation mangler"
                 else Record.FieldOrDefault(Anlaegstyper, [Klassifikation], "Ukendt kode " & [Klassifikation]), type text),
 
-    TjekJordstykker = (e as record, byg as table) as text =>
-        if e[Type] <> "1" then "Kun for samlet fast ejendom"
+    TjekJordstykker = (e as record, byg as table) as record =>
+        if e[Type] <> "1" then [Tekst = "Kun for samlet fast ejendom", Afvigelse = false]
         else let
             Jord = e[Jordstykker],
             Kontrol = if List.IsEmpty(Jord[Ider]) then error "Ingen jordstykkereference i BBR"
                       else e[JordBygninger],
             Ekstra = List.Difference(List.Distinct(IdListe(Kontrol, "id_lokalId")), byg[BygningsID]),
-            KunGrund = List.Difference(byg[BygningsID], IdListe(Kontrol, "id_lokalId"))
+            KunGrund = List.Difference(byg[BygningsID], IdListe(Kontrol, "id_lokalId")),
+            Resultat =
+                if e[ManglendeJord] > 0 then [Tekst = "Jordstykkereference mangler for " & Text.From(e[ManglendeJord]) & " grund(e)", Afvigelse = true]
+                else if List.IsEmpty(Ekstra) and List.IsEmpty(KunGrund) then
+                    [Tekst = "Samme bygnings-ID via grund og jordstykke" & Jord[Note], Afvigelse = false]
+                else [Tekst = "Forskellige bygninger ved de to opslag (" & Text.From(List.Count(Ekstra)) & " kun via jordstykke, " &
+                        Text.From(List.Count(KunGrund)) & " kun via grund)" & Jord[Note], Afvigelse = true]
         in
-            if e[ManglendeJord] > 0 then "Kontrollér: " & Text.From(e[ManglendeJord]) & " grund(e) uden jordstykkereference"
-            else if List.IsEmpty(Ekstra) and List.IsEmpty(KunGrund) then "Samme bygnings-ID via grund og jordstykke" & Jord[Note]
-            else "Kontrollér: " & Text.From(List.Count(Ekstra)) & " kun via jordstykke; " &
-                 Text.From(List.Count(KunGrund)) & " kun via grund" & Jord[Note],
+            Resultat,
 
     Kontroller = (t as table) as table =>
         let resultat = Table.Buffer(t)
@@ -229,30 +443,50 @@ let
     Opslag = (bfe as text) as record =>
         let
             Gyldigt = Text.Length(bfe) <= 15 and Text.Select(bfe, {"0".."9"}) = bfe and not Text.StartsWith(bfe, "0"),
+            Adr = if Gyldigt then Ejendomsadresse(bfe) else [Adresse = null, Adressestatus = "Ugyldigt BFE-nummer"],
             Ejendom = if Gyldigt then Ejendomsdata(bfe) else error "Ugyldigt BFE-nummer",
             Byg = try Kontroller(Bygningsdetaljer(Ejendom)),
             Anl = try Kontroller(Anlaegsdetaljer(Ejendom)),
+            Anvendelse = try (
+                if Ejendom[Type] = "3" then Anvendelsestekst(IdListe(Ejendom[Enheder], "enh020EnhedensAnvendelse"), Enhedsanvendelser)
+                else Anvendelsestekst(Byg[Value][Anvendelseskode], Bygningsanvendelser)),
             Antal = if Byg[HasError] then null else Table.RowCount(Byg[Value]),
             Delvis = if Anl[HasError] then false else Ejendom[Type] = "1" and Ejendom[ManglendeJord] > 0,
             AntalAnlaeg = if Anl[HasError] or Delvis then null else Table.RowCount(Anl[Value]),
-            Jordkontrol = try TjekJordstykker(Ejendom, Byg[Value]),
-            Opfoerte = if Anl[HasError] or Delvis then null else List.Count(List.Select(Anl[Value][BBRstatus], each _ = "6"))
+            Jordkontrol = try (let k = TjekJordstykker(Ejendom, Byg[Value]) in
+                if Value.Is(k[Tekst], type text) then k else error "Uventet kontroltekst"),
+            Anlaegsfejl = if Anl[HasError] then Anl[Error][Message]
+                else if Delvis then "Delvist anlægsopslag: jordstykkereference mangler"
+                else if List.AnyTrue(List.Transform(Anl[Value][BBRstatus], each Text.Trim(_ ?? "") = ""))
+                    then "BBR-status mangler for et anlæg. Antal opførte anlæg er uafklaret."
+                else null,
+            Opfoerte = if Anlaegsfejl <> null then null else List.Count(List.Select(Anl[Value][BBRstatus], each _ = "6")),
+            Bemaerkninger = if not Gyldigt then {"Ugyldigt BFE-nummer"} else List.RemoveNulls({
+                if Adr[Adresse] = null then Adr[Adressestatus] else null,
+                if Byg[HasError] then "Bygningsopslag: " & Byg[Error][Message]
+                    else if Jordkontrol[HasError] then "Bygningskontrol: " & Jordkontrol[Error][Message]
+                    else if Jordkontrol[Value][Afvigelse] then Jordkontrol[Value][Tekst] else null,
+                Anlaegsfejl,
+                if Anvendelse[HasError] then (if Byg[HasError] then null else "Anvendelse: " & Anvendelse[Error][Message])
+                    else if Anvendelse[Value] = null and (Antal > 0 or Ejendom[Type] = "3")
+                         then "Anvendelse uoplyst i BBR" else null}),
+            Note = if List.IsEmpty(Bemaerkninger) then null else Text.Combine(Bemaerkninger, ". ")
         in
-            [Antal = Antal, Opslagsstatus = if Byg[HasError] then Byg[Error][Message]
+            [Adresse = Adr[Adresse], Bemærkning = Note, Anvendelse = if Anvendelse[HasError] then null else Anvendelse[Value],
+             Antal = Antal, Opslagsstatus = if Byg[HasError] then Byg[Error][Message]
                 else if Antal = 0 then "Ingen opførte bygninger fundet" else "OK",
              Bygninger = if Byg[HasError] then null else MedAdresse(Byg[Value], "Bygningsadresse"),
              AntalAnlaeg = AntalAnlaeg, OpfoerteAnlaeg = Opfoerte,
-             Anlaegsstatus = if Anl[HasError] then Anl[Error][Message]
-                else if Delvis then "Delvist opslag: jordstykkereference mangler for en eller flere grunde"
+             Anlaegsstatus = if Anlaegsfejl <> null then Anlaegsfejl
                 else if AntalAnlaeg = 0 then "Ingen anlæg fundet"
                 else if Opfoerte < AntalAnlaeg then "Kontrollér anlæg med anden BBR-status" else "OK",
              TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(Anl[Value], "Anlaegsadresse"),
              Bygningskontrol = if Byg[HasError] then "Bygningsopslag uafklaret"
                  else if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
-                 else Jordkontrol[Value]],
+                 else Jordkontrol[Value][Tekst]],
 
     Input = Table.FromColumns({Valgte}, type table [BFE = text]),
     MedOpslag = Table.AddColumn(Input, "Resultat", each Opslag([BFE])),
-    Output = Table.ExpandRecordColumn(MedOpslag, "Resultat", {"Antal", "Opslagsstatus", "Bygninger", "AntalAnlaeg", "OpfoerteAnlaeg", "Anlaegsstatus", "TekniskeAnlaeg", "Bygningskontrol"})
+    Output = Table.ExpandRecordColumn(MedOpslag, "Resultat", {"Adresse", "Bemærkning", "Anvendelse", "Antal", "Opslagsstatus", "Bygninger", "AntalAnlaeg", "OpfoerteAnlaeg", "Anlaegsstatus", "TekniskeAnlaeg", "Bygningskontrol"})
 in
     Table.AddColumn(Output, "OpslagstidUTC", each Tid, type text)

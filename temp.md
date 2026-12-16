@@ -1,8 +1,8 @@
-# Kontrollér dækningen i de eksisterende ark
+# Opdatér arket Ejendomme i Excel
 
-Brug filtrene i de allerede indlæste tabeller.
+1. Vælg **Data → Forespørgsler og forbindelser**. Åbn den eksisterende **BFEopslag**, vælg **Avanceret editor**, og erstat koden med [BFEopslag.pq](windows/BFEopslag.pq). Behold den som forbindelse.
+2. Åbn den eksisterende forespørgsel **Ejendomme** på samme måde. Erstat koden med [Ejendomme.pq](windows/Ejendomme.pq). Behold indlæsningen til det nuværende ark.
+3. Vælg **Data → Opdater alle**. Hvis Excel spørger om adgang til Ejendomsbeliggenhedsregistret (EBR), vælg **Web API** og brug samme Datafordeler-nøgle som til BBR og DAR.
+4. Filtrér på BFE **2406207**. Kontrollér adressen samt **3 bygninger** og **1 opført anlæg**. Filtrér derefter **Bemærkning** på udfyldte værdier for at se uafklarede opslag på resten af listen.
 
-1. Åbn **Optælling**. På rækken **Tekniske anlæg, alle fundne statusser**, se om **119** står under **Rækker**, **Unikke** eller begge. En forskel viser, at samme BBR-anlæg er knyttet til flere BFE-numre. Tjek **UafklaredeBFE** for både anlæg og bygninger.
-2. Gennemgå **Ejendomme** for tomme antal og forbehold i **Opslagsstatus**, **Anlaegsstatus** og **Bygningskontrol**. Ved en forskel mellem grund og jordstykke kan en bygning mangle i bygningsarket. Sammenhold de berørte BFE-numre med deres BBR-meddelelse.
-3. I **Tekniske anlæg** kan du se de fundne typer i filteret på **Anlægstype**. Tjek eventuelle rækker med **Ukendt kode** eller **Klassifikation mangler**. Vil du opgøre anlæg i drift, så brug **Driftskode** (1 = i drift). **BBR-status** 6 betyder opført.
-4. I **Bygninger** kan du filtrere **Anvendelseskode** på **233** (vandforsyning) og **234** (affald og spildevand) for at se eksempler på forsyningsbygninger. Rækkerne indgår allerede i bygningstallet.
+Arket **Tekniske anlæg** viser fortsat anlæggene enkeltvis med BBR-status og driftskode. **Optælling** medtager også anlæg med andre BBR-statusser end opført. [Felter og optælling](windows/README.md#bbr-og-dar-i-excel)
