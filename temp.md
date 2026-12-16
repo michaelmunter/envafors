@@ -1,16 +1,17 @@
-# Bygningsadresser til Excel
+# Bygninger og tekniske anlæg i Excel
 
 - [BBR GraphQL på Datafordeleren](https://datafordeler.dk/dataoversigt/bygnings-og-boligregistret-bbr/bbr-graphql/) beskriver adgangen til BBR-data.
 - [Datafordelerens eksempel på kobling af BBR og DAR](https://confluence.kds.dk/pages/viewpage.action?pageId=193921225) viser, hvordan man finder en bygnings husnummer i Danmarks Adresseregister. Vejledningen blev opdateret den 21. maj 2026.
 
 Links kontrolleret 11. december 2026 kl. 11.05 CET (UTC+01).
 
-## Ejendomme og bygninger i hver sit ark
+## Ejendomme, bygninger og tekniske anlæg i hver sit ark
 
 | Ark | Hvad viser én række? | Foreslåede kolonner |
 |---|---|---|
 | Ejendomme | Ét BFE-nummer fra listen | BFE-nummer, antal fundne bygninger, opslagsstatus |
 | Bygninger | Én bygning knyttet til ét BFE-nummer | BFE-nummer, bygningsnummer, bygningsadresse, anvendelseskode, kobling, adressestatus og opslagstid |
+| Tekniske anlæg | Ét BBR-anlæg knyttet til ét BFE-nummer | BFE-nummer, anlægsnummer, anlægstype, klassifikation, adresse, BBR-status, driftskode og kobling |
 
 Har en ejendom tre bygninger, får den én række i **Ejendomme** og tre i **Bygninger**. Filtrér på BFE-nummeret for at se dem samlet. To bygninger kan have samme adresse, og en bygning kan mangle adresse. Behold bygningsrækken i begge tilfælde. Antallet i **Ejendomme** tæller forskellige BBR-bygnings-ID’er for det pågældende BFE. Skriv kun nul efter et fuldført opslag uden fund. Ved fejl eller ufuldstændigt opslag står antallet tomt, og opslagsstatus viser årsagen.
 
@@ -35,19 +36,55 @@ in
 
 Hvis arket allerede er oprettet, kan du nøjes med at redigere linjen `Felter` i forespørgslen **Bygninger** som vist ovenfor og vælge **Luk og indlæs**. Eventuelle Excel-formler, der henviser direkte til en af de fjernede kolonner i den indlæste tabel, skal tilpasses først.
 
-**Opret arket Ejendomme til kontrol.** Brug endnu en tom forespørgsel, og indsæt linjen nedenfor i Avanceret editor. Kald forespørgslen og resultatarket `Ejendomme`. Her får hvert undersøgt BFE en række, også ved nul fund, ukendt BFE eller fejl.
+## Opdatér den eksisterende arbejdsbog med tekniske anlæg
+
+1. Åbn **BFEopslag → Avanceret editor**, og erstat koden med den [nye version af BFEopslag.pq](windows/BFEopslag.pq). Den er sat til at læse hele `BFE_liste`. Det eksisterende ark **Bygninger** bruger samme felter som før.
+2. Åbn **Ejendomme → Avanceret editor**, og brug linjen nedenfor. Når begge indlejrede tabeller fjernes fra visningen, får du én række pr. BFE med **Antal** (opførte bygninger), **AntalAnlaeg** (alle fundne tekniske anlæg), **OpfoerteAnlaeg** (heraf BBR-status 6) og særskilte opslagsstatusser.
 
 ```powerquery
-Table.RemoveColumns(BFEopslag, {"Bygninger"})
+Table.RemoveColumns(BFEopslag, {"Bygninger", "TekniskeAnlaeg"})
 ```
 
-**Kontrollér første nummer, og kør derefter hele listen.** Ved første kørsel vælger `KunFoerste = true` det første udfyldte nummer fra kolonne A. Kontrollér BFE, antal, bygningsnumre og adresser for én kendt ejendom, gerne med flere bygninger. Åbn så **BFEopslag → Avanceret editor**, ret `KunFoerste = true` til `KunFoerste = false`, og vælg **Data → Opdater alle**. Kontrollér **Opslagsstatus** i Ejendomme og **Adressestatus** i Bygninger. `Antal` tæller bygninger, også når adressen mangler.
+3. Opret en tom forespørgsel med navnet **Tekniske anlæg**, indsæt koden herunder i **Avanceret editor**, og indlæs den som tabel i et nyt ark. Vælg **Data → Opdater alle**. Adressekolonnen bygger på anlæggets eget husnummer-ID. En manglende adresse bevarer anlægsrækken.
 
-**Afstem det samlede antal.** Sammenlign antallet af datarækker i **Bygninger** med summen af `Antal` i **Ejendomme** fra samme udtræk. Gennemgå tomme antal og opslagsfejl særskilt. For at tælle unikke bygninger på tværs af hele listen skal du tælle forskellige `BygningsID` i grunddataene. Samme bygning kan optræde ved flere BFE-numre. Afstemningen kontrollerer optællingen. Stikprøver mod BBR-meddelelser for kendte ejendomme kan desuden vise, om de forventede bygninger er kommet med.
+```powerquery
+let
+    Fund = Table.SelectRows(BFEopslag, each [TekniskeAnlaeg] <> null and not Table.IsEmpty([TekniskeAnlaeg])),
+    Valg = Table.SelectColumns(Fund, {"BFE", "OpslagstidUTC", "TekniskeAnlaeg"}),
+    Felter = {"Anlaegsnummer", "Anlægstype", "Klassifikation", "Anlaegsadresse", "BBRstatus", "Driftskode", "Kobling", "Adressestatus"},
+    Navne = {"Anlægsnummer", "Anlægstype", "Klassifikation", "Anlægsadresse", "BBR-status", "Driftskode", "Kobling", "Adressestatus"}
+in
+    Table.ExpandTableColumn(Valg, "TekniskeAnlaeg", Felter, Navne)
+```
+
+### Kontrollér den samlede levering
+
+**Kontrolejendom.** Filtrér på BFE **2406207**. BBR-meddelelsen af 16. december 2026 viser bygning nr. **1, 2 og 3** samt **teknisk anlæg nr. 1**, klasse **1350, Offentligt rensningsanlæg**, tilknyttet grunden. Bygning 1 og anlæg 1 er to forskellige objekter. Kontrollér både antal og identitet i de to ark, også ved senere opdateringer. [Bevaret BBR-meddelelse, side 1–4](data/bbr/2406207.pdf) · [Kildeindeks S556](research/sources.csv)
+
+**Alle BFE-numre.** Afstem antallet af forskellige udfyldte numre i inputtabellen mod antallet af rækker i **Ejendomme**. Gennemgå tomme antal og opslagsfejl i hver af de to kategorier, herunder ejendomme med anlæg og nul bygninger. Afstem summen af hver kategori med rækkerne i dens eget ark. Filtrér **Bygningskontrol** på afvigelser og uafklarede opslag. For samlet fast ejendom sammenligner forespørgslen bygnings-ID’er fundet via BBR-grunden med dem fundet via dens jordstykker. Anlægssøgningen medtager bygninger fundet ad begge veje. Ved en grund uden jordstykkereference vises de fundne anlæg, og anlægstotalen står tom som delvist resultat. Forskelle kan skyldes manglende referencer eller afgrænsningen af grunden og skal undersøges på det pågældende BFE. Tjek andre ejendomstyper, afvigelser og et udvalg af nulresultater mod de tilsvarende BBR-meddelelser. Registrér de kontrollerede numre og datoen. Begge adgangsveje bygger på BBR.
+
+**Unikke bygninger uden synlige ID’er.** Lav en tom forespørgsel med navnet **Optælling**, og indsæt koden nedenfor. Den viser optællinger for de fundne poster og hvor mange BFE-numre der mangler et resultat. Ved uafklarede opslag er de viste tal delsummer. De 148 er brugerens afstemte antal bygningsrækker i den tidligere kørsel. Unikke bygnings-ID’er tælles på tværs af hele listen, så samme bygning kun tæller én gang.
+
+```powerquery
+let
+    Kilde = BFEopslag,
+    Optæl = (kategori as text, kolonne as text, id as text, antal as text) as record =>
+        let
+            Tabeller = List.RemoveNulls(Table.Column(Kilde, kolonne)),
+            Ider = List.Combine(List.Transform(Tabeller, each Table.Column(_, id)))
+        in
+            [Kategori = kategori, Rækker = List.Count(Ider), Unikke = List.Count(List.Distinct(Ider)),
+             UafklaredeBFE = Table.RowCount(Kilde) - List.NonNullCount(Table.Column(Kilde, antal))]
+in
+    Table.FromRecords({Optæl("Opførte bygninger", "Bygninger", "BygningsID", "Antal"),
+                       Optæl("Tekniske anlæg, alle fundne statusser", "TekniskeAnlaeg", "AnlaegsID", "AntalAnlaeg")})
+```
+
+**Hvilke anlæg tælles?** Hvert BFE undersøges også ved nul bygninger. Forespørgslen følger direkte relationer via grund og jordstykke for samlet fast ejendom, via ejendomsrelationen for bygning på fremmed grund og ejerlejlighed samt via relevante bygninger og enheder. Ved ejerlejligheder følges egne enheder og direkte tilknyttede bygninger. En enhed i en fælles bygning giver kun belæg for anlæg på den pågældende enhed. Ét anlægs-ID giver én række pr. BFE, også når flere af disse veje finder det. Alle fundne anlægsstatusser vises for det valgte tidspunkt. BBR-status 6 betyder opført. Driftskode 1 betyder i drift og 2 betyder ikke i drift. Øvrige livscyklusstatusser, eksempelvis historisk, tæller med i **AntalAnlaeg**, og kan filtreres i anlægsarket. Afgrænsningen til gældende grunde og opførte bygninger gælder også de afledte søgeveje. Tekniske anlæg uden dokumenteret relation til de undersøgte poster og objekter, som mangler i BBR, kan ikke afklares af udtrækket. I reviewet blev anlægssøgningen udvidet til enheder og bygninger, der alene findes via jordstykke, og ufuldstændig jordstykkedækning fik sin egen status. Koder og felter kontrolleret 16. december 2026 kl. 09.35 CET. [BBR-skema](https://datafordeler.dk/GraphQLSchema/BBR.graphql) · [Klassifikation](https://teknik.bbr.dk/kodelister/0/1/0/Klassifikation) · [Driftsstatus](https://teknik.bbr.dk/kodelister/0/1/0/Driftstatus)
 
 **Afgrænsning.** Listeopslaget bruger opdateringstidspunktet i UTC som både registreringstid og virkningstid. Det følger alle svarsider og gældende BBR-ejendomsrelationer (status 7). For samlet fast ejendom følger det gældende grunde til opførte bygninger (status 6). For bygninger på fremmed grund følger det bygningsrelationen. For ejerlejligheder følger det både direkte bygningsrelationer og bygninger, der rummer en tilknyttet enhed med status 6 eller 7. Ved en tidsmæssigt gældende hjælperelation uden livscyklusstatus vises et forbehold i kolonnen **Kobling**. En relation via grunden eller enheden beskriver en fysisk tilknytning. Ejerskab kræver særskilt belæg. Adressekolonnen bruger bygningens husnummer-ID og DAR’s gældende adressetekst (status 3).
 
-**Kontrolgrundlag.** Felter, filtre og sidemarkører er kontrolleret mod de publicerede [BBR-](https://datafordeler.dk/GraphQLSchema/BBR.graphql) og [DAR-skemaer](https://datafordeler.dk/GraphQLSchema/DAR.graphql). Det uafhængige review pegede på, at ét BFE kan have flere BBR-ejendomsrelationer, og at den samme bygning kan nås ad to veje. Koden behandler alle relationer og samler sammenfaldende bygninger pr. BFE og bygnings-ID. Se [BBR’s ejendomstyper](https://teknik.bbr.dk/kodelister/0/1/0/Ejendomstype), [BBR’s livscyklus](https://teknik.bbr.dk/kodelister/0/1/0/Livscyklus) og [DAR’s statuskoder](https://danmarksadresser.dk/adressedata/kodelister/livscyklus/). Opslag 14. december 2026 kl. 11.37 CET. BBR- og DAR-prøverne nedenfor er afprøvet i Excel. Hele kæden fra brugerens BFE-liste afventer første kontrol i arbejdsbogen.
+**Kontrolgrundlag.** Felter, filtre og sidemarkører er kontrolleret mod de publicerede [BBR-](https://datafordeler.dk/GraphQLSchema/BBR.graphql) og [DAR-skemaer](https://datafordeler.dk/GraphQLSchema/DAR.graphql). Det uafhængige review pegede på, at ét BFE kan have flere BBR-ejendomsrelationer, og at den samme bygning kan nås ad to veje. Koden behandler alle relationer og samler sammenfaldende bygninger pr. BFE og bygnings-ID. Se [BBR’s ejendomstyper](https://teknik.bbr.dk/kodelister/0/1/0/Ejendomstype), [BBR’s livscyklus](https://teknik.bbr.dk/kodelister/0/1/0/Livscyklus) og [DAR’s statuskoder](https://danmarksadresser.dk/adressedata/kodelister/livscyklus/). Opslag 14. december 2026 kl. 11.37 CET. BBR- og DAR-prøverne nedenfor er afprøvet i Excel. Brugeren har afstemt 148 bygningsrækker med summen i Ejendomme. Den udvidede anlægsforespørgsel og antal unikke objekter afventer kørsel i arbejdsbogen.
 
 ## Test forbindelsen til BBR i Excel
 
