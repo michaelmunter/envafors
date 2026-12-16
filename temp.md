@@ -10,7 +10,7 @@ Links kontrolleret 11. december 2026 kl. 11.05 CET (UTC+01).
 | Ark | Hvad viser én række? | Foreslåede kolonner |
 |---|---|---|
 | Ejendomme | Ét BFE-nummer fra listen | BFE-nummer, antal fundne bygninger, opslagsstatus |
-| Bygninger | Én bygning knyttet til ét BFE-nummer | BFE-nummer, BBR-bygnings-ID, bygningsnummer, bygningsadresse, anvendelse |
+| Bygninger | Én bygning knyttet til ét BFE-nummer | BFE-nummer, bygningsnummer, bygningsadresse, anvendelseskode, kobling, adressestatus og opslagstid |
 
 Har en ejendom tre bygninger, får den én række i **Ejendomme** og tre i **Bygninger**. Filtrér på BFE-nummeret for at se dem samlet. To bygninger kan have samme adresse, og en bygning kan mangle adresse. Behold bygningsrækken i begge tilfælde. Antallet i **Ejendomme** tæller forskellige BBR-bygnings-ID’er for det pågældende BFE. Skriv kun nul efter et fuldført opslag uden fund. Ved fejl eller ufuldstændigt opslag står antallet tomt, og opslagsstatus viser årsagen.
 
@@ -22,16 +22,18 @@ Hvis I vil tilføje egne oplysninger, kan de stå i en separat Excel-tabel med B
 
 **Opret forespørgslen BFEopslag.** I Excel til Windows vælger du **Data → Hent data → Fra andre kilder → Tom forespørgsel**. Åbn **Avanceret editor**, og erstat indholdet med [hele Power Query-koden i BFEopslag.pq](windows/BFEopslag.pq). På GitHub kan koden kopieres med kopiknappen ved filen. Navngiv forespørgslen `BFEopslag`. Vælg **Luk og indlæs til… → Opret kun forbindelse**. Brug samme **Web API**-nøgle som i de fungerende BBR- og DAR-opslag, hvis Excel spørger.
 
-**Opret arket Bygninger.** Opret endnu en tom forespørgsel. Indsæt koden nedenfor i Avanceret editor, navngiv forespørgslen `Bygninger`, og vælg **Luk og indlæs til… → Tabel → Nyt regneark**. Giv arket navnet `Bygninger`. Hver række har både BFE-nummer og bygnings-ID. `Kobling` viser eksempelvis, om bygningen ligger på ejendommens grund eller indeholder en enhed i en ejerlejlighed.
+**Opret arket Bygninger.** Opret endnu en tom forespørgsel. Indsæt koden nedenfor i Avanceret editor, navngiv forespørgslen `Bygninger`, og vælg **Luk og indlæs til… → Tabel → Nyt regneark**. Giv arket navnet `Bygninger`. BFE viser, hvilken ejendom rækken hører til. Bygnings-ID og husnummer-ID bruges i baggrunden til optælling og adresseopslag. `Kobling` viser eksempelvis, om bygningen ligger på ejendommens grund eller indeholder en enhed i en ejerlejlighed.
 
 ```powerquery
 let
     Fund = Table.SelectRows(BFEopslag, each [Antal] <> null and [Antal] > 0),
     Valg = Table.SelectColumns(Fund, {"BFE", "OpslagstidUTC", "Bygninger"}),
-    Felter = {"BygningsID", "Bygningsnummer", "Bygningsadresse", "Anvendelseskode", "Kobling", "HusnummerID", "Adressestatus"}
+    Felter = {"Bygningsnummer", "Bygningsadresse", "Anvendelseskode", "Kobling", "Adressestatus"}
 in
     Table.ExpandTableColumn(Valg, "Bygninger", Felter)
 ```
+
+Hvis arket allerede er oprettet, kan du nøjes med at redigere linjen `Felter` i forespørgslen **Bygninger** som vist ovenfor og vælge **Luk og indlæs**. Eventuelle Excel-formler, der henviser direkte til en af de fjernede kolonner i den indlæste tabel, skal tilpasses først.
 
 **Opret arket Ejendomme til kontrol.** Brug endnu en tom forespørgsel, og indsæt linjen nedenfor i Avanceret editor. Kald forespørgslen og resultatarket `Ejendomme`. Her får hvert undersøgt BFE en række, også ved nul fund, ukendt BFE eller fejl.
 
@@ -40,6 +42,8 @@ Table.RemoveColumns(BFEopslag, {"Bygninger"})
 ```
 
 **Kontrollér første nummer, og kør derefter hele listen.** Ved første kørsel vælger `KunFoerste = true` det første udfyldte nummer fra kolonne A. Kontrollér BFE, antal, bygningsnumre og adresser for én kendt ejendom, gerne med flere bygninger. Åbn så **BFEopslag → Avanceret editor**, ret `KunFoerste = true` til `KunFoerste = false`, og vælg **Data → Opdater alle**. Kontrollér **Opslagsstatus** i Ejendomme og **Adressestatus** i Bygninger. `Antal` tæller bygninger, også når adressen mangler.
+
+**Afstem det samlede antal.** Sammenlign antallet af datarækker i **Bygninger** med summen af `Antal` i **Ejendomme** fra samme udtræk. Gennemgå tomme antal og opslagsfejl særskilt. For at tælle unikke bygninger på tværs af hele listen skal du tælle forskellige `BygningsID` i grunddataene. Samme bygning kan optræde ved flere BFE-numre. Afstemningen kontrollerer optællingen. Stikprøver mod BBR-meddelelser for kendte ejendomme kan desuden vise, om de forventede bygninger er kommet med.
 
 **Afgrænsning.** Listeopslaget bruger opdateringstidspunktet i UTC som både registreringstid og virkningstid. Det følger alle svarsider og gældende BBR-ejendomsrelationer (status 7). For samlet fast ejendom følger det gældende grunde til opførte bygninger (status 6). For bygninger på fremmed grund følger det bygningsrelationen. For ejerlejligheder følger det både direkte bygningsrelationer og bygninger, der rummer en tilknyttet enhed med status 6 eller 7. Ved en tidsmæssigt gældende hjælperelation uden livscyklusstatus vises et forbehold i kolonnen **Kobling**. En relation via grunden eller enheden beskriver en fysisk tilknytning. Ejerskab kræver særskilt belæg. Adressekolonnen bruger bygningens husnummer-ID og DAR’s gældende adressetekst (status 3).
 
