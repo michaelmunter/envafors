@@ -51,14 +51,14 @@ let
             Grupper = List.Split(List.Distinct(Gyldige), 20),
             HentGruppe = (gruppe as list) as list =>
                 let
-                    Poster = Hent("BBR", entitet, felt & ": { in: " & Literal(gruppe) & " }", felter),
+                    Poster = List.Buffer(Hent("BBR", entitet, felt & ": { in: " & Literal(gruppe) & " }", felter)),
                     Tjek = List.AllTrue(List.Transform(Poster, each List.Contains(gruppe, Record.Field(_, felt)))),
                     Mangler = felt = "id_lokalId" and
                         not List.IsEmpty(List.Difference(gruppe, List.Transform(Poster, each [id_lokalId])))
                 in
                     if not Tjek or Mangler then error ("Uoverensstemmelse i ID ved " & entitet) else Poster
         in
-            List.Combine(List.Transform(Grupper, HentGruppe)),
+            List.Buffer(List.Combine(List.Transform(Grupper, HentGruppe))),
     IdListe = (poster as list, felt as text) as list => List.Transform(poster, each Record.Field(_, felt)),
     BygFelter = "id_lokalId status grund jordstykke ejerlejlighed husnummer byg007Bygningsnummer byg021BygningensAnvendelse",
     BygningerVia = (felt as text, ider as list, vej as text) as list =>
@@ -71,18 +71,18 @@ let
     Relationer = (entitet as text, felt as text, ider as list, andetFelt as text) as record =>
         let
             Poster = Via(entitet, felt, ider, felt & " " & andetFelt & " status"),
-            Aktuelle = List.Select(Poster, each
+            Aktuelle = List.Buffer(List.Select(Poster, each
                 if List.Contains({null, "7"}, [status]) then true
                 else if List.Contains({"9", "10", "11", "14"}, [status]) then false
-                else error ("Kontrollér relationsstatus " & [status] & " i " & entitet))
+                else error ("Kontrollér relationsstatus " & [status] & " i " & entitet)))
         in
             [Ider = IdListe(Aktuelle, andetFelt), Kilder = IdListe(Aktuelle, felt), Note = if List.Contains(IdListe(Aktuelle, "status"), null)
                 then " (mindst én relation for BFE mangler status)" else ""],
 
     Ejendomsdata = (bfe as text) as record =>
         let
-            Ejendomme = Hent("BBR", "BBR_Ejendomsrelation", "bfeNummer: { eq: " & bfe & " }, status: { eq: ""7"" }",
-                "bfeNummer id_lokalId ejendomstype"),
+            Ejendomme = List.Buffer(Hent("BBR", "BBR_Ejendomsrelation", "bfeNummer: { eq: " & bfe & " }, status: { eq: ""7"" }",
+                "bfeNummer id_lokalId ejendomstype")),
             Typer = List.Distinct(IdListe(Ejendomme, "ejendomstype")),
             Ejertype =
                 if List.IsEmpty(Ejendomme) then error "Ingen gældende ejendomsrelation i BBR"
@@ -117,8 +117,8 @@ let
 
     FindAdresse = (id as nullable text) as record =>
         let
-            Fund = Hent("DAR", "DAR_Husnummer", "id_lokalId: { eq: " & Literal(id) & " }",
-                "id_lokalId adgangsadressebetegnelse status"),
+            Fund = List.Buffer(Hent("DAR", "DAR_Husnummer", "id_lokalId: { eq: " & Literal(id) & " }",
+                "id_lokalId adgangsadressebetegnelse status")),
             Match = if List.Count(Fund) = 1 then Fund{0} else null
         in
             if id = null or id = "" then [Bygningsadresse = null, Adressestatus = "Husnummer-ID mangler"]
@@ -135,9 +135,11 @@ let
                     let r = FindAdresse(h) in
                         if Value.Is(r[Adressestatus], type text) and Value.Is(r[Bygningsadresse], type nullable text)
                         then r else error "DAR returnerede uventede feltværdier")
-                in if a[HasError] then [Bygningsadresse = null, Adressestatus = "DAR-opslag fejlede: " & a[Error][Message]] else a[Value])
+                in if a[HasError] then [Bygningsadresse = null, Adressestatus = "DAR-opslag fejlede: " & a[Error][Message]] else a[Value]),
+            Adresse = Table.AddColumn(MedDAR, navn, each [DAR][Bygningsadresse], type nullable text),
+            MedStatus = Table.AddColumn(Adresse, "Adressestatus", each [DAR][Adressestatus], type text)
         in
-            Table.ExpandRecordColumn(MedDAR, "DAR", {"Bygningsadresse", "Adressestatus"}, {navn, "Adressestatus"}),
+            Table.RemoveColumns(MedStatus, {"DAR"}),
 
     SamlObjekter = (poster as list, felter as list, navne as list, idNavn as text) as table =>
         let
@@ -153,8 +155,8 @@ let
             Table.RenameColumns(Ud, {{"id_lokalId", idNavn}}),
 
     Bygningsdetaljer = (e as record) as table =>
-        MedAdresse(SamlObjekter(e[Bygninger], {"byg007Bygningsnummer", "byg021BygningensAnvendelse", "husnummer"},
-            {"Bygningsnummer", "Anvendelseskode", "HusnummerID"}, "BygningsID"), "Bygningsadresse"),
+        SamlObjekter(e[Bygninger], {"byg007Bygningsnummer", "byg021BygningensAnvendelse", "husnummer"},
+            {"Bygningsnummer", "Anvendelseskode", "HusnummerID"}, "BygningsID"),
 
     // BBR Klassifikation, kontrolleret 16. december 2026. Bevar også nye koder.
     Anlaegstyper = [
@@ -201,7 +203,7 @@ let
             Navne = {"Anlaegsnummer", "Klassifikation", "BBRstatus", "Driftskode", "HusnummerID"},
             Samlet = SamlObjekter(Fund, Felter, Navne, "AnlaegsID")
         in
-            Table.AddColumn(MedAdresse(Samlet, "Anlaegsadresse"), "Anlægstype", each
+            Table.AddColumn(Samlet, "Anlægstype", each
                 if [Klassifikation] = null then "Klassifikation mangler"
                 else Record.FieldOrDefault(Anlaegstyper, [Klassifikation], "Ukendt kode " & [Klassifikation]), type text),
 
@@ -238,13 +240,13 @@ let
         in
             [Antal = Antal, Opslagsstatus = if Byg[HasError] then Byg[Error][Message]
                 else if Antal = 0 then "Ingen opførte bygninger fundet" else "OK",
-             Bygninger = if Byg[HasError] then null else Byg[Value],
+             Bygninger = if Byg[HasError] then null else MedAdresse(Byg[Value], "Bygningsadresse"),
              AntalAnlaeg = AntalAnlaeg, OpfoerteAnlaeg = Opfoerte,
              Anlaegsstatus = if Anl[HasError] then Anl[Error][Message]
                 else if Delvis then "Delvist opslag: jordstykkereference mangler for en eller flere grunde"
                 else if AntalAnlaeg = 0 then "Ingen anlæg fundet"
                 else if Opfoerte < AntalAnlaeg then "Kontrollér anlæg med anden BBR-status" else "OK",
-             TekniskeAnlaeg = if Anl[HasError] then null else Anl[Value],
+             TekniskeAnlaeg = if Anl[HasError] then null else MedAdresse(Anl[Value], "Anlaegsadresse"),
              Bygningskontrol = if Byg[HasError] then "Bygningsopslag uafklaret"
                  else if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
                  else Jordkontrol[Value]],
