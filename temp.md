@@ -1,43 +1,50 @@
-# Vis snerydning og grøn vedligeholdelse direkte i Ejendomme
+# Brug Ejendomme som klientens faste arbejdsark
 
-## Klargør det eksisterende samkørselsark én gang
+## Flyt visningen én gang
 
-Klik i den almindelige Excel-tabel med lokationer og godkendte match. Find **Tabelnavn** under **Tabeldesign**. I formlerne nedenfor hedder tabellen `DriftMatch`. Erstat navnet med dit eget, hvis det er anderledes. Formlerne passer til dansk Excel 365 eller Excel 2021 og nyere.
+1. Gem en kopi af arbejdsbogen. Omdøb **arkfanen** på det nuværende forespørgselsark **Ejendomme** til **Registerdata**. Klik i resultattabellen på det ark, og sæt **Tabeldesign → Tabelnavn** til `BBR_Ejendomme`. Lad forespørgslen beholde navnet **Ejendomme** og sin indlæsning på dette ark.
+2. Omdøb **arkfanen** **bfe-numre** til **Ejendomme**. Den eksisterende almindelige tabel på arket skal fortsat hedde `BFE_liste`, og kolonne A skal fortsat hedde **BFE**. Dens numre er nu både klientens ejendomsliste og input til registeropslagene.
+3. Tilføj de fem registerkolonner nedenfor **inde i** `BFE_liste`. Skriv overskriften, og indsæt formlen i første datarække. Excel udfylder kolonnen. Formlerne passer til dansk Excel med XOPSLAG.
+4. Tilføj dine egne kolonner i samme tabel, fx **Sagsnummer** og **Egen note**. Har du allerede skrevet oplysninger ved siden af det gamle udtræk, så hent dem over **efter BFE**, kontrollér dem, og indsæt dem som værdier. Brug en separat kolonne til egne noter, så **Bemærkning** kan vise registerets besked.
 
-Brug tre felter fra tabellen. Har de allerede andre overskrifter, kan du rette kolonnenavnene i formlerne.
-
-| Felt | Indhold |
-|---|---|
-| Valgt BFE | Det bekræftede BFE gemt som værdi. Et uafklaret match står tomt. |
-| Kategori | `Sne` eller `Grøn`. Har du allerede en kildekolonne, der entydigt angiver listen, kan du bruge den og dens to værdier direkte i formlerne. |
-| Beskrivelse | Ydelsen sammen med området, fx »Snerydning af indkørsel«. Brug den eksisterende tekst, hvis den allerede dækker begge dele. |
-
-Har du allerede **Opgave** og **Område** i to kolonner, kan **Beskrivelse** udfyldes med én tabelformel:
+**Adresse**
 
 ```excel
-=HVIS([@Opgave]="";"Ydelse ikke angivet";[@Opgave])&" – "&HVIS([@Område]="";"område ikke angivet";[@Område])
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Adresse]);"";BBR_Ejendomme[Adresse]);"";0))
 ```
 
-## Sæt to beregnede kolonner i Ejendomme
-
-Klik i yderste højre kolonne i selve tabellen på **Ejendomme**, og indsæt to **tabelkolonner til højre**. Indsæt hver formel i den første datacelle under den tilhørende overskrift. Excel udfylder tabelkolonnen. Slå **Ombryd tekst** til, så flere opgaver kan læses på hver sin linje.
-
-**Vintervedligeholdelse**
+**Anvendelse (BBR)**
 
 ```excel
-=HVIS([@BFE]="";"";TEKST.KOMBINER(TEGN(10);SAND;FILTRER(HVIS(DriftMatch[Beskrivelse]="";"Beskrivelse mangler";DriftMatch[Beskrivelse]);((DriftMatch[Valgt BFE]&"")=([@BFE]&""))*(DriftMatch[Kategori]="Sne");"Uafklaret")))
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[[Anvendelse (BBR)]]);"";BBR_Ejendomme[[Anvendelse (BBR)]]);"";0))
 ```
 
-**Grøn vedligeholdelse**
+**Antal opførte bygninger**
 
 ```excel
-=HVIS([@BFE]="";"";TEKST.KOMBINER(TEGN(10);SAND;FILTRER(HVIS(DriftMatch[Beskrivelse]="";"Beskrivelse mangler";DriftMatch[Beskrivelse]);((DriftMatch[Valgt BFE]&"")=([@BFE]&""))*(DriftMatch[Kategori]="Grøn");"Uafklaret")))
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte bygninger]);"";BBR_Ejendomme[Antal opførte bygninger]);"";0))
 ```
 
-Et tomt match vises som **Uafklaret**. Et dokumenteret fravalg kan stå som **Nej** i kildens beskrivelse. Flere match på samme ejendom vises i samme celle. De oprindelige kilderækker kan stadig findes i samkørselsarket.
+**Antal opførte anlæg**
 
-## Tjek før overdragelse
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte anlæg]);"";BBR_Ejendomme[Antal opførte anlæg]);"";0))
+```
 
-Vælg en ejendom med en kendt opgave. Kør **Data → Opdater alle**, og kontrollér, at den samme beskrivelse stadig står ved dens BFE, og at begge formelkolonner er udfyldt helt ned. Når en beskrivelse eller et godkendt BFE senere ændres i samkørselstabellen, følger visningen med ved Excels normale genberegning.
+**Bemærkning**
 
-Hvis lokationerne blev kopieret som værdier fra XLS-filerne, skal nye eller ændrede kilderækker stadig ind i samkørselsarket. Ved løbende import knyttes godkendelserne til kildens faste lokations-ID. Gennemgå nye lokationer og lokationer, hvor området er ændret. Hver rettelse foretages ét sted.
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Bemærkning]);"";BBR_Ejendomme[Bemærkning]);"Afventer registeropslag";0))
+```
+
+## Vis sne og grønne arealer på samme række
+
+Har du allerede lavet de to formler til vedligeholdelse, så sæt dem ind som tabelkolonner på det nye **Ejendomme**. De bruger rækkens `[@BFE]` og samler alle godkendte områder og ydelser for ejendommen. [Kopiér formlerne til sne og grønne arealer](windows/README.md#formler-til-vedligeholdelse)
+
+Hvis klienten vil vedligeholde sne og grønne arealer i hånden fremover, kan de to kolonner også være almindelige tekstfelter. Overfør i så fald de allerede afstemte beskrivelser pr. BFE som værdier. Senere ændringer i XLS-listerne kræver da en rettelse på ejendommen.
+
+## Sådan tilføjer klienten en ejendom
+
+1. Tilføj en **ny tabelrække** i **Ejendomme**. Skriv BFE og de manuelle oplysninger på samme række. Brug ét BFE pr. ejendom og sortér hele tabellen.
+2. Vælg **Data → Opdater alle**. Mens et nyt BFE afventer første opslag, viser **Bemærkning** teksten *Afventer registeropslag*. Når opdateringen er færdig, kommer registeroplysningerne frem på rækken. Vedligeholdelsesfelterne viser de godkendte match fra samkørselsarket.
+3. Kontrollér opsætningen én gang før overdragelse. Indtast en note ved et kendt BFE, sortér tabellen og kør **Opdater alle**. Kontrollér, at noten følger samme BFE, og at en ny tabelrække arver formlerne. Derefter kan **Registerdata** og de øvrige hjælpeark skjules.
