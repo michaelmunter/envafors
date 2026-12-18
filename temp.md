@@ -1,47 +1,43 @@
-# Fra det gendannede ark til ét redigerbart ejendomsark
+# Indsæt XOPSLAG på Ejendomme
 
-## 1. Start i en kopi
+Efter omdøbningen er **Ejendomme** dit arbejdsark med tabellen `BFE_liste`. På **Registerdata** ligger tabellen `BBR_Ejendomme`, som forespørgslen udfylder. Brug ét BFE-nummer pr. række, uden mellemrum.
 
-1. Åbn den gendannede arbejdsbog. Vælg **Filer → Gem som**, giv kopien et nyt navn, og vælg **Excel-projektmappe med aktiverede makroer (*.xlsm)**. Fortsæt i kopien.
-2. Klik på et af numrene på fanen **bfe-numre**. Under **Tabeldesign → Tabelnavn** skal der stå `BFE_liste`, og kolonnen skal hedde **BFE**.
-3. Klik på fanen **Ejendomme**. Her skal du kunne se registerresultatet med **BFE**, **Adresse**, **Anvendelse (BBR)**, **Antal opførte bygninger**, **Antal opførte anlæg** og **Bemærkning**. Hvis startbilledet afviger, så stop her og afklar navnene, før du omdøber noget.
+1. Hvis du allerede har indsat knappen **Opdatér ejendomme**, så fjern figuren fra arket. Den gamle makro vil overskrive formlerne, hvis den køres.
+2. Tilføj de fem overskrifter nedenfor som kolonner i `BFE_liste`, hvis de mangler. I hver kolonne indsætter du den tilhørende formel i den første datacelle. Kontrollér, at Excel udfylder hele tabelkolonnen. Hvis den allerede indeholder faste værdier, kan du markere datacellerne i netop den kolonne fra den første formel til sidste tabelrække og bruge **Ctrl+D** til at udfylde nedad.
+3. Behold egne oplysninger i selvstændige tabelkolonner, fx **Egen note**. Registerets **Bemærkning** kommer fra opslaget.
 
-Har du skrevet egne oplysninger på det gamle **Ejendomme**, så kopiér BFE-numrene sammen med de oplysninger til et midlertidigt ark som værdier, før du opdaterer. Det giver dig en kopi med den oprindelige sammenhæng mellem BFE og note.
+**Adresse**
 
-## 2. Omdøb i denne rækkefølge
-
-| Trin | Klik her | Gør dette |
-|---|---|---|
-| 1 | Arkfanen **Ejendomme** nederst | Dobbeltklik på fanen, skriv **Registerdata**, og tryk Enter. Forespørgslen indlæser allerede sit resultat her. |
-| 2 | En datacelle i resultattabellen på **Registerdata** | Vælg **Tabeldesign → Tabelnavn**, skriv `BBR_Ejendomme`, og tryk Enter. |
-| 3 | Arkfanen **bfe-numre** nederst | Dobbeltklik på fanen, skriv **Ejendomme**, og tryk Enter. Tabellen på dette ark skal fortsat hedde `BFE_liste`. |
-
-Alle fem forespørgsler kan bruges med deres eksisterende M-kode. Hele omdøbningen foregår i arkfanerne og under **Tabeldesign**.
-
-## 3. Tilføj kolonnerne på det nye Ejendomme
-
-Udvid den almindelige tabel **BFE_liste** på **Ejendomme** med disse fem overskrifter. Hvis **BFE** er den eneste kolonne, og **B1:F1** er ledige, kan du kopiere hele linjen og indsætte den i **B1**:
-
-```text
-Adresse	Anvendelse (BBR)	Antal opførte bygninger	Antal opførte anlæg	Bemærkning
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Adresse]);"";BBR_Ejendomme[Adresse]);"";0))
 ```
 
-Er der allerede kolonner med egne oplysninger, så tilføj kun de manglende registeroverskrifter i ledige kolonner i tabellen. Tjek under **Tabeldesign → Tilpas tabelstørrelse**, at hele området med BFE, registerfelter og manuelle kolonner er med. Der skal være én række pr. BFE.
+**Anvendelse (BBR)**
 
-Brug fx **Egen note** til håndskrevne kommentarer. **Bemærkning** er et af de felter, knappen udfylder. Har du gemt gamle noter i trin 1, så overfør dem til de tilsvarende BFE-numre på det nye **Ejendomme**.
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[[Anvendelse (BBR)]]);"";BBR_Ejendomme[[Anvendelse (BBR)]]);"";0))
+```
 
-## 4. Tilføj opdateringsknappen
+**Antal opførte bygninger**
 
-Følg dette trin i Excel til Windows, når VBA-kørsel er godkendt til arbejdsbogen.
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte bygninger]);"";BBR_Ejendomme[Antal opførte bygninger]);"";0))
+```
 
-1. Åbn [OpdaterEjendomme.bas](windows/OpdaterEjendomme.bas) på GitHub, og vælg **Download raw file**.
-2. Tryk **Alt+F11** i Excel. Markér projektet for din nye **.xlsm**-kopi. Hvis modulet **Ejendomsopdatering** med makroen **OpdaterEjendomme** allerede findes i kopien, så gå til næste punkt. Ellers vælg **Filer → Importér fil**, og vælg den hentede fil.
-3. Gå tilbage til **Ejendomme**. Vælg **Indsæt → Figurer**, indsæt en figur, og skriv **Opdatér ejendomme** på den. Højreklik på figuren, vælg **Tildel makro**, og vælg **OpdaterEjendomme** fra din **.xlsm**-kopi. Gem.
+**Antal opførte anlæg**
 
-## 5. Afprøv før overdragelse
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte anlæg]);"";BBR_Ejendomme[Antal opførte anlæg]);"";0))
+```
 
-Skriv en prøvenote ved et kendt BFE i en manuel kolonne på **Ejendomme**. Sortér hele tabellen via en kolonneoverskrift, og klik **Opdatér ejendomme**. Når Excel melder, at ejendommene er opdateret, så find det samme BFE på begge ark. Tjek, at de fem registerfelter svarer til værdierne på **Registerdata**, og at prøvenoten stadig står ved det rigtige BFE på **Ejendomme**. Fjern prøvenoten og gem. **Registerdata** kan derefter skjules.
+**Bemærkning**
 
-**Når klienten tilføjer en ejendom**
+```excel
+=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Bemærkning]);"";BBR_Ejendomme[Bemærkning]);"Afventer registeropslag";0))
+```
 
-Tilføj et nyt BFE og de manuelle oplysninger i en ny tabelrække på **Ejendomme**. Klik **Opdatér ejendomme**. Knappen henter data og skriver de fem felter tilbage efter BFE. **Data → Opdater alle** alene udfører kun forespørgselsdelen.
+## Når du tilføjer en ejendom
+
+Tilføj en **ny tabelrække** på **Ejendomme**, skriv BFE og dine manuelle oplysninger, og vælg **Data → Opdater alle**. Indtil nummeret findes i registertabellen, viser **Bemærkning** *Afventer registeropslag*. Når forespørgslen er færdig, genberegner Excel formlerne ved automatisk beregning.
+
+Kontrollér første gang, at den nye række arver alle fem formler. Du kan sortere hele tabellen eller flytte kolonnerne. Opslaget følger rækkens BFE, og et tomt registerfelt vises tomt, mens et registreret nul vises som **0**.
