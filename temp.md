@@ -1,33 +1,47 @@
-# Forbind forespørgslerne til BFE-kolonnen i Ejendomme
+# Fra det gendannede ark til ét redigerbart ejendomsark
 
-## Kontrollér input og output i Excel
+## 1. Start i en kopi
 
-1. Åbn klientarket **Ejendomme**, og klik på et BFE-nummer. Under **Tabeldesign → Tabelnavn** skal den almindelige, redigerbare Excel-tabel hedde `BFE_liste`. Kolonnens overskrift skal være **BFE**. Medtag de manuelle kolonner i den samme tabel, så de følger ejendommen ved sortering.
-2. Åbn **Data → Forespørgsler og forbindelser**. Resultatet fra forespørgslen **Ejendomme** skal ligge i sin egen tabel `BBR_Ejendomme` på hjælpearket **Registerdata**. Hjælpearket kan være skjult.
-3. Hvis mastertabellen og resultattabellen allerede har de navne og placeringer, er referencerne på plads. Gå direkte til prøven nedenfor.
+1. Åbn den gendannede arbejdsbog. Vælg **Filer → Gem som**, giv kopien et nyt navn, og vælg **Excel-projektmappe med aktiverede makroer (*.xlsm)**. Fortsæt i kopien.
+2. Klik på et af numrene på fanen **bfe-numre**. Under **Tabeldesign → Tabelnavn** skal der stå `BFE_liste`, og kolonnen skal hedde **BFE**.
+3. Klik på fanen **Ejendomme**. Her skal du kunne se registerresultatet med **BFE**, **Adresse**, **Anvendelse (BBR)**, **Antal opførte bygninger**, **Antal opførte anlæg** og **Bemærkning**. Hvis startbilledet afviger, så stop her og afklar navnene, før du omdøber noget.
 
-**Hvis du stadig bruger den oprindelige opsætning** Gem en kopi. Omdøb fanen med det nuværende forespørgselsresultat fra **Ejendomme** til **Registerdata**, og giv resultattabellen navnet `BBR_Ejendomme`. Omdøb fanen **bfe-numre** til **Ejendomme**, og behold tabelnavnet `BFE_liste`. Behold alle forespørgselsnavne. Har du allerede skrevet manuelle oplysninger på det gamle resultatark, så overfør dem til den almindelige tabel **efter BFE** inden næste opdatering. Har du derimod allerede en særskilt redigerbar ejendomstabel, så brug den som master. Flyt først navnet `BFE_liste` fra den gamle inputtabel, hvis det er optaget.
+Har du skrevet egne oplysninger på det gamle **Ejendomme**, så kopiér BFE-numrene sammen med de oplysninger til et midlertidigt ark som værdier, før du opdaterer. Det giver dig en kopi med den oprindelige sammenhæng mellem BFE og note.
 
-## Sådan hænger de fem forespørgsler sammen
+## 2. Omdøb i denne rækkefølge
 
-| Forespørgsel | Læser fra | Hvad du skal kontrollere |
+| Trin | Klik her | Gør dette |
 |---|---|---|
-| BFEopslag | `BFE_liste`, kolonnen `BFE` | Her vælger den, hvilke ejendomme der skal slås op. |
-| Ejendomme | BFEopslag | Indlæs resultatet på **Registerdata**. |
-| Bygninger | BFEopslag | Behold eksisterende reference og detaljeark. |
-| Tekniske anlæg | BFEopslag | Behold eksisterende reference og detaljeark. |
-| Optælling | BFEopslag | Behold eksisterende reference og kontrolark. |
+| 1 | Arkfanen **Ejendomme** nederst | Dobbeltklik på fanen, skriv **Registerdata**, og tryk Enter. Forespørgslen indlæser allerede sit resultat her. |
+| 2 | En datacelle i resultattabellen på **Registerdata** | Vælg **Tabeldesign → Tabelnavn**, skriv `BBR_Ejendomme`, og tryk Enter. |
+| 3 | Arkfanen **bfe-numre** nederst | Dobbeltklik på fanen, skriv **Ejendomme**, og tryk Enter. Tabellen på dette ark skal fortsat hedde `BFE_liste`. |
 
-I **BFEopslag → Avanceret editor** finder du denne kildelinje. Den bruger tabellens navn. Lidt længere nede læser `Kilde[BFE]` kolonnen.
+Alle fem forespørgsler kan bruges med deres eksisterende M-kode. Hele omdøbningen foregår i arkfanerne og under **Tabeldesign**.
 
-```powerquery
-Kilde = Excel.CurrentWorkbook(){[Name = "BFE_liste"]}[Content],
+## 3. Tilføj kolonnerne på det nye Ejendomme
+
+Udvid den almindelige tabel **BFE_liste** på **Ejendomme** med disse fem overskrifter. Hvis **BFE** er den eneste kolonne, og **B1:F1** er ledige, kan du kopiere hele linjen og indsætte den i **B1**:
+
+```text
+Adresse	Anvendelse (BBR)	Antal opførte bygninger	Antal opførte anlæg	Bemærkning
 ```
 
-## Prøv én ejendomsrække
+Er der allerede kolonner med egne oplysninger, så tilføj kun de manglende registeroverskrifter i ledige kolonner i tabellen. Tjek under **Tabeldesign → Tilpas tabelstørrelse**, at hele området med BFE, registerfelter og manuelle kolonner er med. Der skal være én række pr. BFE.
 
-På **Ejendomme** skal de fem automatiske kolonner hedde **Adresse**, **Anvendelse (BBR)**, **Antal opførte bygninger**, **Antal opførte anlæg** og **Bemærkning**. Brug en anden overskrift til klientens egne noter.
+Brug fx **Egen note** til håndskrevne kommentarer. **Bemærkning** er et af de felter, knappen udfylder. Har du gemt gamle noter i trin 1, så overfør dem til de tilsvarende BFE-numre på det nye **Ejendomme**.
 
-Tilføj et nyt BFE og en manuel note i én tabelrække. Klik **Opdatér ejendomme**. Knappen opdaterer ejendomsforespørgslen, finder rækken efter BFE og skriver de fem felter tilbage. Kontrollér efter sortering, at noten og registeroplysningerne tilhører samme BFE. **Data → Opdater alle** opdaterer forespørgslerne. Tilbageskrivningen på klientarket sker ved brug af knappen.
+## 4. Tilføj opdateringsknappen
 
-**Hvis knappen mangler:** I en godkendt makroaktiveret arbejdskopi (`.xlsm`) hentes [OpdaterEjendomme.bas](windows/OpdaterEjendomme.bas). Tryk **Alt+F11**, markér arbejdsbogens projekt, og vælg **Filer → Importér fil**. Indsæt en figur på **Ejendomme**, og vælg **Tildel makro → OpdaterEjendomme**. Makroen bruger ark- og tabelnavnene i trin 1 og 2.
+Følg dette trin i Excel til Windows, når VBA-kørsel er godkendt til arbejdsbogen.
+
+1. Åbn [OpdaterEjendomme.bas](windows/OpdaterEjendomme.bas) på GitHub, og vælg **Download raw file**.
+2. Tryk **Alt+F11** i Excel. Markér projektet for din nye **.xlsm**-kopi. Hvis modulet **Ejendomsopdatering** med makroen **OpdaterEjendomme** allerede findes i kopien, så gå til næste punkt. Ellers vælg **Filer → Importér fil**, og vælg den hentede fil.
+3. Gå tilbage til **Ejendomme**. Vælg **Indsæt → Figurer**, indsæt en figur, og skriv **Opdatér ejendomme** på den. Højreklik på figuren, vælg **Tildel makro**, og vælg **OpdaterEjendomme** fra din **.xlsm**-kopi. Gem.
+
+## 5. Afprøv før overdragelse
+
+Skriv en prøvenote ved et kendt BFE i en manuel kolonne på **Ejendomme**. Sortér hele tabellen via en kolonneoverskrift, og klik **Opdatér ejendomme**. Når Excel melder, at ejendommene er opdateret, så find det samme BFE på begge ark. Tjek, at de fem registerfelter svarer til værdierne på **Registerdata**, og at prøvenoten stadig står ved det rigtige BFE på **Ejendomme**. Fjern prøvenoten og gem. **Registerdata** kan derefter skjules.
+
+**Når klienten tilføjer en ejendom**
+
+Tilføj et nyt BFE og de manuelle oplysninger i en ny tabelrække på **Ejendomme**. Klik **Opdatér ejendomme**. Knappen henter data og skriver de fem felter tilbage efter BFE. **Data → Opdater alle** alene udfører kun forespørgselsdelen.
