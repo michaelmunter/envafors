@@ -120,6 +120,23 @@ let
             EnhedsBygninger = List.RemoveItems(IdListe(Enheder, "bygning"), {null, ""}),
             EgneBygninger = BygningerVia("ejerlejlighed", Ider, "Bygning tilknyttet ejerlejlighed"),
             Jord = Relationer("BBR_GrundJordstykke", "grund", GrundIder, "jordstykke"),
+            // En sagsgrund kan være en sagsversion af en allerede dækket grund.
+            ManglerJord = List.Difference(List.Distinct(GrundIder), Jord[Kilder]),
+            Sagsniveauer = Via("BBR_Sagsniveau", "sagsdataGrund",
+                IdListe(List.Select(Grunde, each [status] = "4" and List.Contains(ManglerJord, [id_lokalId])), "id_lokalId"),
+                "sagsdataGrund stamdataGrund status"),
+            DaekketViaStamgrund = (grundId as text) as logical =>
+                let
+                    Sag = List.Select(Grunde, each [id_lokalId] = grundId),
+                    Niveauer = List.Select(Sagsniveauer, each [sagsdataGrund] = grundId and
+                        not List.Contains({"9", "10", "11", "14"}, [status])),
+                    StamIder = List.Distinct(IdListe(Niveauer, "stamdataGrund"))
+                in
+                    List.Count(Sag) = 1 and Sag{0}[status] = "4" and
+                    List.Count(StamIder) = 1 and List.AllTrue(List.Transform(Niveauer, each [status] = "5")) and
+                    List.Contains(Jord[Kilder], StamIder{0}) and
+                    List.AnyTrue(List.Transform(Grunde, each [id_lokalId] = StamIder{0} and [status] = "7" and
+                        [bestemtFastEjendom] = Sag{0}[bestemtFastEjendom])),
             GrundByg = BygningerVia("grund", GrundIder, "På ejendommens grund"),
             JordByg = BygningerVia("jordstykke", Jord[Ider], "Via jordstykke" & Jord[Note]),
             BpfgByg = BygningerVia("id_lokalId", Bpfg[Ider], "Bygning på fremmed grund" & Bpfg[Note]),
@@ -140,7 +157,7 @@ let
                     if List.IsEmpty(GrundIder) then "Ingen gældende, foreløbig eller sagsgrund knyttet til BFE"
                     else if List.AnyTrue(List.Transform(Grunde, each not List.Contains({"4", "7", "9", "10", "11", "14", "19"}, [status])))
                         then "BBR-grund med uafklaret status"
-                    else if Jord[Uafklaret] or not List.IsEmpty(List.Difference(GrundIder, Jord[Kilder]))
+                    else if Jord[Uafklaret] or not List.AllTrue(List.Transform(ManglerJord, DaekketViaStamgrund))
                         then "Jordstykkereference mangler eller er uafklaret"
                     else null
                 else if Ejertype = "2" and (Bpfg[Uafklaret] or ManglerId(Bpfg[Ider], BpfgByg)) then "Uafklaret bygningsrelation"
