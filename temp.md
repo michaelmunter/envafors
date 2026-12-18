@@ -1,50 +1,24 @@
-# Brug Ejendomme som klientens faste arbejdsark
+# Ét ejendomsark med faste værdier
 
-## Flyt visningen én gang
+## Afslut samkørslen med bilagene
 
-1. Gem en kopi af arbejdsbogen. Omdøb **arkfanen** på det nuværende forespørgselsark **Ejendomme** til **Registerdata**. Klik i resultattabellen på det ark, og sæt **Tabeldesign → Tabelnavn** til `BBR_Ejendomme`. Lad forespørgslen beholde navnet **Ejendomme** og sin indlæsning på dette ark.
-2. Omdøb **arkfanen** **bfe-numre** til **Ejendomme**. Den eksisterende almindelige tabel på arket skal fortsat hedde `BFE_liste`, og kolonne A skal fortsat hedde **BFE**. Dens numre er nu både klientens ejendomsliste og input til registeropslagene.
-3. Tilføj de fem registerkolonner nedenfor **inde i** `BFE_liste`. Skriv overskriften, og indsæt formlen i første datarække. Excel udfylder kolonnen. Formlerne passer til dansk Excel med XOPSLAG.
-4. Tilføj dine egne kolonner i samme tabel, fx **Sagsnummer** og **Egen note**. Har du allerede skrevet oplysninger ved siden af det gamle udtræk, så hent dem over **efter BFE**, kontrollér dem, og indsæt dem som værdier. Brug en separat kolonne til egne noter, så **Bemærkning** kan vise registerets besked.
+1. Gem en arbejdskopi. Kontrollér de godkendte BFE-match og resterende uafklarede lokationer. Saml hver ydelse med det område, den gælder for. [Engangsformler til samkørslen](windows/README.md#formler-til-vedligeholdelse)
+2. Overfør **Vintervedligeholdelse** og **Grøn vedligeholdelse** til klientens ejendomsrækker efter BFE. Hvis de to kolonner allerede indeholder formler dér, så sørg for, at beregningen er færdig. Kopiér begge kolonners dataceller og vælg **Indsæt speciel → Værdier** samme sted.
+3. Afprøv en kopi af leverancen uden samkørselsarket. Kontrollér især et BFE med flere områder og et uden bekræftet match. Herefter redigerer klienten begge felter direkte i **Ejendomme**.
 
-**Adresse**
+## Tilføj knappen i Excel til Windows
 
-```excel
-=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Adresse]);"";BBR_Ejendomme[Adresse]);"";0))
-```
+Varianten med tilbageskrivning kræver en makroaktiveret arbejdsbog og godkendelse til at køre VBA i målmiljøet.
 
-**Anvendelse (BBR)**
+1. Brug **Gem som → Excel-projektmappe med aktiverede makroer (.xlsm)** på arbejdskopien.
+2. Brug den almindelige tabel **BFE_liste** på arket **Ejendomme**. Her er **BFE** en indtastet værdi. Det nuværende Power Query-resultat skal ligge på arket **Registerdata** i tabellen **BBR_Ejendomme**. Hvis du stadig har den oprindelige opsætning, så omdøb først resultatarkets fane **Ejendomme** til **Registerdata** og resultattabellen under **Tabeldesign** til **BBR_Ejendomme**. Omdøb derefter fanen **bfe-numre** til **Ejendomme**. Behold forespørgselsnavnene.
+3. Sørg for, at **BFE_liste** har kolonner med disse fem overskrifter, i valgfri rækkefølge: **Adresse**, **Anvendelse (BBR)**, **Antal opførte bygninger**, **Antal opførte anlæg**, **Bemærkning**. Flyt eventuelle egne noter til en særskilt kolonne før første kørsel. Hvis registerfelterne allerede har XOPSLAG-formler, erstatter den første vellykkede kørsel dem med værdier.
+4. Hent [OpdaterEjendomme.bas](windows/OpdaterEjendomme.bas) med GitHubs **Download raw file**. I Excel vælger du **Alt+F11**, markerer projektet for den rigtige arbejdsbog og vælger **Filer → Importér fil**. Vælg den hentede fil.
+5. På **Ejendomme**, vælg **Indsæt → Figurer**, indsæt en figur med teksten **Opdatér ejendomme**, højreklik og vælg **Tildel makro → OpdaterEjendomme**. Gem projektmappen. **Registerdata** kan skjules.
+6. Afprøv knappen i kopien efter sortering af hele ejendomstabellen. Kontrollér to forskellige BFE, at en egen note og vedligeholdelsesfelterne følger samme ejendom, og at et registreret nul stadig vises som 0. Tjek også en ny tabelrække. Lad klientarket være ubeskyttet under prøven.
 
-```excel
-=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[[Anvendelse (BBR)]]);"";BBR_Ejendomme[[Anvendelse (BBR)]]);"";0))
-```
+## Klientens arbejdsgang
 
-**Antal opførte bygninger**
+Tilføj en række i **Ejendomme**, skriv BFE og de manuelle oplysninger, og klik **Opdatér ejendomme**. Knappen opdaterer ejendomsopslaget for BFE-listen og skriver de fem registerfelter ind efter BFE. En ændring af sne, grønt eller egne noter kan gemmes med det samme. **Data → Opdater alle** opdaterer forespørgslerne, men det er knappen, der også skriver værdierne på klientarket.
 
-```excel
-=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte bygninger]);"";BBR_Ejendomme[Antal opførte bygninger]);"";0))
-```
-
-**Antal opførte anlæg**
-
-```excel
-=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Antal opførte anlæg]);"";BBR_Ejendomme[Antal opførte anlæg]);"";0))
-```
-
-**Bemærkning**
-
-```excel
-=HVIS([@BFE]="";"";XOPSLAG([@BFE]&"";BBR_Ejendomme[BFE];HVIS(ER.TOM(BBR_Ejendomme[Bemærkning]);"";BBR_Ejendomme[Bemærkning]);"Afventer registeropslag";0))
-```
-
-## Vis sne og grønne arealer på samme række
-
-Har du allerede lavet de to formler til vedligeholdelse, så sæt dem ind som tabelkolonner på det nye **Ejendomme**. De bruger rækkens `[@BFE]` og samler alle godkendte områder og ydelser for ejendommen. [Kopiér formlerne til sne og grønne arealer](windows/README.md#formler-til-vedligeholdelse)
-
-Hvis klienten vil vedligeholde sne og grønne arealer i hånden fremover, kan de to kolonner også være almindelige tekstfelter. Overfør i så fald de allerede afstemte beskrivelser pr. BFE som værdier. Senere ændringer i XLS-listerne kræver da en rettelse på ejendommen.
-
-## Sådan tilføjer klienten en ejendom
-
-1. Tilføj en **ny tabelrække** i **Ejendomme**. Skriv BFE og de manuelle oplysninger på samme række. Brug ét BFE pr. ejendom og sortér hele tabellen.
-2. Vælg **Data → Opdater alle**. Mens et nyt BFE afventer første opslag, viser **Bemærkning** teksten *Afventer registeropslag*. Når opdateringen er færdig, kommer registeroplysningerne frem på rækken. Vedligeholdelsesfelterne viser de godkendte match fra samkørselsarket.
-3. Kontrollér opsætningen én gang før overdragelse. Indtast en note ved et kendt BFE, sortér tabellen og kør **Opdater alle**. Kontrollér, at noten følger samme BFE, og at en ny tabelrække arver formlerne. Derefter kan **Registerdata** og de øvrige hjælpeark skjules.
+Ved en stoppet opdatering viser Excel en besked. Hvis en gennemført registerforespørgsel melder en delvis oplysning for et BFE, skrives dens **Bemærkning** og det eventuelt tomme antal, så klienten kan se registerets aktuelle svar.

@@ -79,7 +79,7 @@ Indsæt [Bygninger.pq](Bygninger.pq) i forespørgslen **Bygninger**. Arket viser
 
 ### Ejendomme
 
-Klienten vedligeholder én række pr. BFE i den almindelige tabel `BFE_liste`. Forespørgslen **BFEopslag** læser kun kolonnen **BFE**. Forespørgslen **Ejendomme** skriver sit resultat i tabellen `BBR_Ejendomme` på hjælpearket **Registerdata**. På klientarket henter XOPSLAG registerfelterne på rækkens BFE, og manuelle værdier gemmes på samme række. En ny ejendom kræver en ny tabelrække og **Data → Opdater alle**. Ved manglende registerantal skal opslaget vise en tom celle, mens et registreret nul skal vises som 0. [Microsoft om XOPSLAG](https://support.microsoft.com/da-dk/excel/functions/xlookup-function)
+Klienten vedligeholder én række pr. BFE i den almindelige tabel `BFE_liste` på **Ejendomme**. Makroen [OpdaterEjendomme](OpdaterEjendomme.bas) opdaterer den eksisterende forespørgsel bag tabellen `BBR_Ejendomme` på hjælpearket **Registerdata**. **BFEopslag** bruger kun BFE-kolonnen som input. Når hentningen er afsluttet, kontrollerer makroen begge sæt BFE-numre og finder målrækken efter BFE. Den skriver adresse, anvendelse, de to antal og bemærkning som værdier, også når tabellen er sorteret eller filtreret. Tomme registerfelter og numeriske nuller bevarer deres betydning. Kørsel forudsætter Excel til Windows med VBA-godkendelse og et skrivbart klientark. Knapkørslen opdaterer ejendomsresultatet. Detaljeark med selvstændige forespørgsler kan opdateres særskilt. [Microsoft om opdatering af en forespørgselstabel](https://learn.microsoft.com/en-us/office/vba/api/excel.querytable.refresh)
 
 Åbn den eksisterende forespørgsel **BFEopslag** i Avanceret editor og indsæt [BFEopslag.pq](BFEopslag.pq). Indsæt derefter [Ejendomme.pq](Ejendomme.pq) i den eksisterende forespørgsel **Ejendomme**, og opdatér. Begge skal ændres for at få de nye kolonner i den nuværende tabel. Excel kan bede om Web API-legitimation til EBR på samme måde som til BBR og DAR.
 
@@ -116,11 +116,11 @@ Brug det bekræftede BFE-nummer til at samle oplysningerne fra driftslisterne p�
 
 Ved sammenkørslen i Excel bevares hver kilderække med ydelse, den oprindelige områdebeskrivelse og kildehenvisning. Saml bekræftede rækker pr. BFE i de to felter, og bevar hvert område sammen med sin ydelse. Eksempelvis kan samme ejendom have *Snerydning af indkørsel* og *Græsslåning langs hegnet*. Hvis kilden kun angiver ejendommen, skriv fx *Snerydning – område ikke angivet*. Lad en manglende listepost stå som *Uafklaret*. Brug kun *Nej*, når fravalget er dokumenteret. Behold rækker med uafklaret BFE i Excel til afklaring. Hvis et område strækker sig over flere ejendomme, medtages den dokumenterede del på hver berørt BFE.
 
-De to vedligeholdelsesfelter kan vises som beregnede tabelkolonner direkte i **Ejendomme**. Hver formel filtrerer den lokale samkørselstabel på rækkens BFE og vedligeholdelseskategori og samler beskrivelserne med linjeskift. De godkendte BFE-værdier hører til lokationerne i den almindelige samkørselstabel. Hvis lokationslisten opdateres af en forespørgsel, gemmes godkendelser på et fast lokations-ID i en almindelig koblingstabel. Kontrollér ved overdragelsen, at formlerne følger med til sidste række ved opdatering. [Microsoft om beregnede tabelkolonner](https://support.microsoft.com/da-dk/excel/using-structured-references-with-excel-tables) · [Microsoft om TEKST.KOMBINER](https://support.microsoft.com/da-dk/excel/functions/textjoin-function)
+Ved overdragelse samles godkendte oplysninger fra bilagene én gang pr. BFE. Kopiér de færdigberegnede vedligeholdelsesfelter og indsæt dem som værdier på klientarket. Kontrollér en kopi efter fjernelse af den midlertidige samkørsel. Vintervedligeholdelse og grøn vedligeholdelse er derefter almindelige redigerbare felter på ejendommen.
 
 #### Formler til vedligeholdelse
 
-Brug én almindelig tabel med lokationer og godkendte match. Eksemplerne bruger tabelnavnet `DriftMatch` og kolonnerne **Valgt BFE**, **Kategori** (Sne eller Grøn) og **Beskrivelse** (ydelse og område). Tilpas tabel- og kolonnenavne til arbejdsbogen. Indsæt hver formel i den tilsvarende tabelkolonne i `BFE_liste`, og slå **Ombryd tekst** til. Nye eller ændrede kilderækker afstemmes i samkørselsarket.
+Brug disse formler under engangssamkørslen. Eksemplerne bruger tabellen `DriftMatch` og kolonnerne **Valgt BFE**, **Kategori** (Sne eller Grøn) og **Beskrivelse** (ydelse og område). Rækkens **BFE** bruges til at hente alle bekræftede match. Tilpas tabel- og kolonnenavne til arbejdsbogen.
 
 **Vintervedligeholdelse**
 
