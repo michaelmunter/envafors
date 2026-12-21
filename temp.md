@@ -1,8 +1,12 @@
-# Vis CVR ved siden af BFE i de tre ark
+# GPS på ejendomme med matrikelbetegnelse
 
-1. Brug den eksisterende kolonne `CVR` i tabellen `BFE_liste` på **Ejendomme** som kilde. BFE og CVR skal stå på samme række.
-2. Åbn **BFEopslag** i Power Query. Vælg **Avanceret editor**, erstat koden med [BFEopslag.pq](windows/BFEopslag.pq), og tryk **Udført**.
-3. Åbn derefter **Ejendomme** (forespørgslen til **Registerdata**), **Bygninger** og **Tekniske anlæg** i samme editor. I hver forespørgsel finder du linjen `Valg = Table.SelectColumns(...)`. Lige efter `"BFE",` indsætter du `"CVR",`. Behold resten af linjen, så dine valgte kolonner følger med.
-4. Vælg **Luk og indlæs**. Brug **Data → Opdater alle**, og kontrollér ét BFE fra **Ejendomme**. Dets CVR skal stå lige efter BFE på registerrækken og på hver tilhørende bygnings- og anlægsrække.
+1. Åbn **BFEopslag** i Power Query. Vælg **Avanceret editor**, indsæt den nye [BFEopslag.pq](windows/BFEopslag.pq), og tryk **Udført**.
+2. Åbn **Ejendomme**, forespørgslen der indlæses på **Registerdata**. I linjen `Valg = Table.SelectColumns(...)` tilføjer du `"GPS",` lige efter `"Adresse",`. Hvis du bruger standardkolonnerne, kan du kopiere hele [Ejendomme.pq](windows/Ejendomme.pq).
+3. Vælg **Luk og indlæs**, og opdatér forespørgslen **Ejendomme**. Hvis Excel spørger om adgang til `https://kort.vd.dk`, vælg **Anonym**. På **Registerdata** kan du nu kopiere **GPS** direkte til Google Maps.
+4. For at få et klikbart link på **Ejendomme** tilføjer du en tabelkolonne med navnet **Google Maps**. Indsæt denne formel i dens første datarække.
 
-Hvis du bruger standardkolonnerne, kan du kopiere de tre komplette forespørgsler her. [Ejendomme → Registerdata](windows/Ejendomme.pq) · [Bygninger](windows/Bygninger.pq) · [Tekniske anlæg](windows/TekniskeAnlaeg.pq)
+```excel
+=HVIS([@Registerrække]=0;"";LET(punkt;INDEKS(BBR_Ejendomme[GPS];[@Registerrække]);HVIS(ELLER(punkt="";punkt=0);"";HYPERLINK("https://www.google.com/maps/search/?api=1&query="&UDSKIFT(punkt;",";"%2C");punkt))))
+```
+
+**Prøv med BFE `100848733`.** Rækken for matrikel 8hc i Holmstrup skal vise `55.4065487,11.3297346`. Klik på koordinaterne for at se grunden. GPS er tom ved almindelige adresser. Hvis en matrikelbetegnelse ikke giver et entydigt punkt, står årsagen i **Bemærkning**. [Vis kontrolpunktet i Google Maps](https://www.google.com/maps/search/?api=1&query=55.4065487%2C11.3297346)
