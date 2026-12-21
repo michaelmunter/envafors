@@ -1,11 +1,8 @@
-# Find matrikel 8hc, Holmstrup, Slagelse Jorder
+# Vis CVR ved siden af BFE i de tre ark
 
-[Vis jordstykket på Matriklen.dk](https://www.matriklen.dk/kort/jordstykke/100831433) · [Vis placeringen i Google Maps](https://www.google.com/maps/search/?api=1&query=55.40655%2C11.32973)
+1. Brug den eksisterende kolonne `CVR` i tabellen `BFE_liste` på **Ejendomme** som kilde. BFE og CVR skal stå på samme række.
+2. Åbn **BFEopslag** i Power Query. Vælg **Avanceret editor**, erstat koden med [BFEopslag.pq](windows/BFEopslag.pq), og tryk **Udført**.
+3. Åbn derefter **Ejendomme** (forespørgslen til **Registerdata**), **Bygninger** og **Tekniske anlæg** i samme editor. I hver forespørgsel finder du linjen `Valg = Table.SelectColumns(...)`. Lige efter `"BFE",` indsætter du `"CVR",`. Behold resten af linjen, så dine valgte kolonner følger med.
+4. Vælg **Luk og indlæs**. Brug **Data → Opdater alle**, og kontrollér ét BFE fra **Ejendomme**. Dets CVR skal stå lige efter BFE på registerrækken og på hver tilhørende bygnings- og anlægsrække.
 
-Søg i **BFE-kolonnen på Ejendomme** efter dette nummer.
-
-```text
-100848733
-```
-
-Jordstykket er 146 m² og står uden adgangsadresse i OIS. Matriklen angiver SK Varme A/S som ejer. [Ejendomsopslag i OIS](https://www.ois.dk/api/property/GetPropertyFromBFE?bfe=100848733) · [Ejeropslag i Matriklen](https://api.matriklen.dk/api/v3.4/BfeEjer?bfe=100848733)
+Hvis du bruger standardkolonnerne, kan du kopiere de tre komplette forespørgsler her. [Ejendomme → Registerdata](windows/Ejendomme.pq) · [Bygninger](windows/Bygninger.pq) · [Tekniske anlæg](windows/TekniskeAnlaeg.pq)

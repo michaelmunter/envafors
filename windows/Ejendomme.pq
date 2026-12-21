@@ -1,5 +1,5 @@
 let
-    Valg = Table.SelectColumns(BFEopslag, {"BFE", "Adresse", "Anvendelse", "Antal", "OpfoerteAnlaeg", "Bemærkning"}),
+    Valg = Table.SelectColumns(BFEopslag, {"BFE", "CVR", "Adresse", "Anvendelse", "Antal", "OpfoerteAnlaeg", "Bemærkning"}),
     Navne = Table.RenameColumns(Valg, {{"Anvendelse", "Anvendelse (BBR)"}, {"Antal", "Antal opførte bygninger"}, {"OpfoerteAnlaeg", "Antal opførte anlæg"}})
 in
     Table.TransformColumnTypes(Navne, {{"BFE", type text}, {"Adresse", type text}, {"Anvendelse (BBR)", type text},

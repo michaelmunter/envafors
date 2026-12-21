@@ -6,8 +6,18 @@ let
         if v = null then null
         else if v is number then Number.ToText(v, "0.################", "en-US")
         else Text.Trim(Text.From(v, "da-DK")),
-    Numre = List.Distinct(List.RemoveItems(List.Transform(Kilde[BFE], BfeTekst), {null, ""})),
-    Valgte = if KunFoerste then List.FirstN(Numre, 1) else Numre,
+    MedCVR = if Table.HasColumns(Kilde, "CVR") then Kilde else Table.AddColumn(Kilde, "CVR", each null),
+    Noegler = Table.TransformColumns(Table.SelectColumns(MedCVR, {"BFE", "CVR"}),
+        {{"BFE", BfeTekst, type nullable text}, {"CVR", BfeTekst, type nullable text}}),
+    MedBFE = Table.SelectRows(Noegler, each [BFE] <> null and [BFE] <> ""),
+    MedRaekke = Table.AddIndexColumn(MedBFE, "Raekke", 0, 1, Int64.Type),
+    PrBFE = Table.Group(MedRaekke, {"BFE"}, {
+        {"CVR", each
+            let Numre = List.Sort(List.Distinct(List.RemoveItems([CVR], {null, ""})), Comparer.Ordinal)
+            in if List.IsEmpty(Numre) then null else Text.Combine(Numre, ", "), type nullable text},
+        {"FoersteRaekke", each List.Min([Raekke]), Int64.Type}}),
+    IArkorden = Table.SelectColumns(Table.Sort(PrBFE, {{"FoersteRaekke", Order.Ascending}}), {"BFE", "CVR"}),
+    Input = if KunFoerste then Table.FirstN(IArkorden, 1) else IArkorden,
     Tid = DateTimeZone.ToText(DateTimeZone.FixedUtcNow(), [Format = "yyyy-MM-dd'T'HH:mm:ss'Z'", Culture = "en-US"]),
     Literal = (v as any) as text => Text.FromBinary(Json.FromValue(v), TextEncoding.Utf8),
 
@@ -550,7 +560,6 @@ let
              Bygningskontrol = if Jordkontrol[HasError] then "Kontrol uafklaret: " & Jordkontrol[Error][Message]
                  else Jordkontrol[Value][Tekst]],
 
-    Input = Table.FromColumns({Valgte}, type table [BFE = text]),
     MedOpslag = Table.AddColumn(Input, "Resultat", each Opslag([BFE])),
     Output = Table.ExpandRecordColumn(MedOpslag, "Resultat", {"Adresse", "Bemærkning", "Anvendelse", "Antal", "Opslagsstatus", "Bygninger", "AntalAnlaeg", "OpfoerteAnlaeg", "Anlaegsstatus", "TekniskeAnlaeg", "Bygningskontrol"})
 in
