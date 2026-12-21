@@ -1,52 +1,10 @@
-# Gør ejendomsarket hurtigere at redigere
+# Ryd det ubrugte område på Ejendomme én gang
 
-## Find først ud af, hvornår det går langsomt
+**Ctrl+End landede på U1048576.** Excel regner altså arket som brugt helt til nederste række. Prøv denne rettelse, før du bruger tid på at ændre opslagsformlerne.
 
-Vent, til **Data → Forespørgsler og forbindelser** viser, at opdateringen er færdig. Skriv derefter i en manuel kolonne på **Ejendomme**, og prøv at sortere tabellen.
+1. Gem en kopi af arbejdsbogen. På **Ejendomme**, ryd eventuelle filtre og find den sidste række, du skal bevare. Medtag også manuelle noter og eventuelle kladder uden BFE.
+2. Klik i ejendomstabellen, og vælg **Tabeldesign → Tilpas tabelstørrelse**. Hvis området fortsætter under de rækker, du bruger, så ret **kun sidste rækkenummer**. Behold alle tabelkolonner. Hvis området allerede passer, så luk dialogen.
+3. Ryd det overflødige område **under** de data, du vil beholde. Hvis sidste række fx er **250**, så skriv `A251:U1048576` i **navnefeltet** til venstre for formellinjen, og tryk **Enter**. Erstat 251 med dit eget første ubrugte rækkenummer. Vælg **Hjem → Ryd → Ryd alt**. Det fjerner også formatering og eventuelle formler, der er kopieret for langt ned.
+4. Gem, luk arbejdsbogen og åbn kopien igen. Tryk **Ctrl+End** på **Ejendomme**. Når markøren lander omkring sidste reelle datarække, så prøv din normale **Ctrl+B**-søgning med **Søg i → Værdier**.
 
-- **Hvis det kun er Opdater alle, der tager tid**, kan du beholde de nuværende formler. Har du kun brug for nye tal på ejendomsarket, så højreklik på forespørgslen **Ejendomme** og vælg **Opdater**. Brug **Opdater alle**, når også detaljearkene og optællingen skal være ajour.
-- **Hvis indtastning eller sortering også hakker**, så prøv nedenstående i en kopi. For en hurtig sammenligning kan du først indsætte de fem registerkolonner som værdier oven i sig selv i testkopien og gentage samme handling uden at opdatere. Hvis det stadig hakker lige meget, så oplys hvilken handling der udløser ventetiden, før du ændrer formlerne i originalen.
-
-## Erstat de fem gentagne opslag
-
-Tilføj én tabelkolonne med navnet **Registerrække** i `BFE_liste` på **Ejendomme**. Sæt denne formel i dens første datarække. Et kendt BFE skal vise et tal større end nul.
-
-**Registerrække**
-
-```excel
-=HVIS([@BFE]="";0;HVISIT(XSAMMENLIGN([@BFE]&"";BBR_Ejendomme[BFE];0);0))
-```
-
-Erstat formlen i hver af de fem registerkolonner med den tilsvarende formel nedenfor. Kontrollér, at Excel udfylder **hele datadelen af hver tabelkolonne**. Om nødvendigt kan du markere fra den nye formel til sidste tabelrække i den pågældende kolonne og bruge **Ctrl+D**.
-
-**Adresse**
-
-```excel
-=HVIS([@Registerrække]=0;"";HVIS(ER.TOM(INDEKS(BBR_Ejendomme[Adresse];[@Registerrække]));"";INDEKS(BBR_Ejendomme[Adresse];[@Registerrække])))
-```
-
-**Anvendelse (BBR)**
-
-```excel
-=HVIS([@Registerrække]=0;"";HVIS(ER.TOM(INDEKS(BBR_Ejendomme[[Anvendelse (BBR)]];[@Registerrække]));"";INDEKS(BBR_Ejendomme[[Anvendelse (BBR)]];[@Registerrække])))
-```
-
-**Antal opførte bygninger**
-
-```excel
-=HVIS([@Registerrække]=0;"";HVIS(ER.TOM(INDEKS(BBR_Ejendomme[Antal opførte bygninger];[@Registerrække]));"";INDEKS(BBR_Ejendomme[Antal opførte bygninger];[@Registerrække])))
-```
-
-**Antal opførte anlæg**
-
-```excel
-=HVIS([@Registerrække]=0;"";HVIS(ER.TOM(INDEKS(BBR_Ejendomme[Antal opførte anlæg];[@Registerrække]));"";INDEKS(BBR_Ejendomme[Antal opførte anlæg];[@Registerrække])))
-```
-
-**Bemærkning**
-
-```excel
-=HVIS([@Registerrække]=0;HVIS([@BFE]="";"";"Afventer registeropslag");HVIS(ER.TOM(INDEKS(BBR_Ejendomme[Bemærkning];[@Registerrække]));"";INDEKS(BBR_Ejendomme[Bemærkning];[@Registerrække])))
-```
-
-Sortér tabellen igen uden at opdatere registeret, og sammenlign med før. Tjek et BFE med **0 opførte anlæg** og ét med en tom registerbemærkning. Du kan skjule kolonnen **Registerrække** efter kontrollen. Nye ejendomme tilføjes stadig ved at skrive BFE i en ny tabelrække og opdatere registerdata.
+Du kan fortsat tilføje en ny ejendom i næste tabelrække. [Microsofts vejledning om at nulstille sidste celle](https://support.microsoft.com/da-dk/excel/locate-and-reset-the-last-cell-on-a-worksheet)
