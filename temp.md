@@ -1,11 +1,11 @@
-# Agersø Møllevej 9A, 4244 Agersø
+# Find matrikel 8hc, Holmstrup, Slagelse Jorder
 
-Lad BFE-feltet stå tomt på rækken i samkørslen. Du kan kopiere denne note til rækken.
+[Vis jordstykket på Matriklen.dk](https://www.matriklen.dk/kort/jordstykke/100831433) · [Vis placeringen i Google Maps](https://www.google.com/maps/search/?api=1&query=55.40655%2C11.32973)
+
+Søg i **BFE-kolonnen på Ejendomme** efter dette nummer.
 
 ```text
-Adressens BFE er 2509235 (matr. 10k, Agersø By, Agersø). Anlæggets matrikel er uafklaret.
+100848733
 ```
 
-Bygningen på 9A er registreret som restaurant/café. OIS viser ingen tekniske anlæg på ejendommen, og Matriklen viser en privat ejer. [BBR-meddelelse, side 1](https://bbr.dk/pls/wwwdata/get_newois_pck.show_bbr_meddelelse_pdf?i_bfe=2509235) · [Ejendommen i OIS](https://www.ois.dk/api/property/GetPropertyFromBFE?bfe=2509235) · [Ejeropslag i Matriklen](https://api.matriklen.dk/api/v3.4/BfeEjer?bfe=2509235)
-
-EAN 5790001705343 er SK Spildevand A/S’ fakturaadresse. Nummeret identificerer selskabet. Lad rækken stå som uafklaret, og gå videre til næste. Udfyld først BFE, hvis fx et kortbilag viser anlægget på en bestemt matrikel. [Envafors’ kontaktliste](https://www.envafors.dk/slagelse/selvbetjening/kontakt) · [Nemhandelsregisteret](https://registration.nemhandel.dk/NemHandelRegisterWeb/public/participant/cvrSearch?unitcvr=28483708)
+Jordstykket er 146 m² og står uden adgangsadresse i OIS. Matriklen angiver SK Varme A/S som ejer. [Ejendomsopslag i OIS](https://www.ois.dk/api/property/GetPropertyFromBFE?bfe=100848733) · [Ejeropslag i Matriklen](https://api.matriklen.dk/api/v3.4/BfeEjer?bfe=100848733)
