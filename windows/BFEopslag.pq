@@ -200,7 +200,7 @@ let
         let
             Fund = List.Buffer(Hent("EBR", "EBR_Ejendomsbeliggenhed",
                 "bestemtFastEjendomBFENr: { eq: " & Literal(bfe) & " }, status: { eq: ""gældende"" }",
-                "bestemtFastEjendomBFENr adresseLokalId husnummerLokalId betegnelse kommuneinddelingKommunekode")),
+                "bestemtFastEjendomBFENr adresseLokalId husnummerLokalId betegnelse")),
             Post = if List.IsEmpty(Fund) then error "Ingen gældende ejendomsbeliggenhed i EBR"
                    else if List.Count(Fund) <> 1 or Fund{0}[bestemtFastEjendomBFENr] <> bfe
                        then error "Uventet BFE eller flere gældende ejendomsbeliggenheder i EBR"
@@ -211,8 +211,7 @@ let
             Svar = if AdresseId <> "" and HusnummerId <> "" then error "EBR udpeger både en adresse og et husnummer"
                    else if AdresseId <> "" then FindAdresse(AdresseId, true)
                    else if HusnummerId <> "" then FindAdresse(HusnummerId)
-                   else if Betegnelse <> "" then [Adresse = Betegnelse, Adressestatus = "Beliggenhedsbetegnelse fra EBR",
-                        Kommune = Post[kommuneinddelingKommunekode]]
+                   else if Betegnelse <> "" then [Adresse = Betegnelse, Adressestatus = "Beliggenhedsbetegnelse fra EBR"]
                    else [Adresse = null, Adressestatus = "Adresse og beliggenhedsbetegnelse mangler i EBR"],
             // Evaluer begge felter inden for try, så en tjenestefejl kun rammer adressen.
             Tjek = try (if Value.Is(Svar[Adresse], type nullable text) and Value.Is(Svar[Adressestatus], type text)
@@ -220,32 +219,16 @@ let
         in
             if Tjek[HasError] then [Adresse = null, Adressestatus = Tjek[Error][Message]] else Tjek[Value],
 
-    MatrikelGPS = (bfe as text, betegnelse as text, kommune as nullable text, tilknyttetJordstykke as function) as text =>
+    GyldigtBFE = (nr as text) as logical => nr <> "" and Text.Length(nr) <= 15 and
+        Text.Select(nr, {"0".."9"}) = nr and not Text.StartsWith(nr, "0"),
+
+    Korttabel = (filter as text, matcher as function) as table =>
         let
-            // EBR angiver matr.nr. efterfulgt af hele ejerlavsnavnet, som selv kan indeholde komma.
-            Tekst = Text.Replace(Text.Lower(betegnelse, "da-DK"), "matr. nr.", "matr.nr."),
-            Start = Text.PositionOf(Tekst, "matr.nr.", Occurrence.Last),
-            HarMatrikelnavn = Start >= 0,
-            MedEndelse = if HarMatrikelnavn then Text.Trim(Text.Range(Tekst, Start + Text.Length("matr.nr."))) else "",
-            Matrikel = if Text.EndsWith(MedEndelse, ", m.fl.") then Text.Start(MedEndelse, Text.Length(MedEndelse) - Text.Length(", m.fl."))
-                       else MedEndelse,
-            Skel = Text.PositionOfAny(Matrikel, {" ", ",", "#(tab)"}),
-            Nr = if Skel <= 0 then error "Matrikelnummer eller ejerlav mangler i EBR" else Text.Start(Matrikel, Skel),
-            Ejerlav = Text.Trim(Text.Range(Matrikel, Skel), {" ", ",", "#(tab)"}),
-            SqlTekst = (s as text) as text => "'" & Text.Replace(s, "'", "''") & "'",
-            Kommunenr = Text.Trim(kommune ?? ""),
-            HarKommune = Text.Length(Kommunenr) >= 1 and Text.Length(Kommunenr) <= 4 and Text.Select(Kommunenr, {"0".."9"}) = Kommunenr,
-            Omraade = if HarKommune then "(BFEnummer=" & bfe & " OR Kommunekode=" & Number.ToText(Number.FromText(Kommunenr), "0", "en-US") & ")"
-                      else "BFEnummer=" & bfe,
-            Filter = if not HarMatrikelnavn then "BFEnummer=" & bfe
-                     else if Ejerlav = "" then error "Ejerlav mangler i EBR"
-                     else Omraade & " AND Matrikelnummer=" & SqlTekst(Nr)
-                          & " AND UPPER(Ejerlavsnavn)=" & SqlTekst(Text.Upper(Ejerlav, "da-DK")),
             HentSide = (fra as number, forrigeId as nullable number) as record =>
                 let
                     Svar = Json.Document(Web.Contents("https://kort.vd.dk", [
                         RelativePath = "server/rest/services/Grunddata/Matriklen_gaeldende/MapServer/20/query",
-                        Query = [where = Filter, outFields = "BFEnummer,JordstykkeId,Matrikelnummer,Ejerlavsnavn",
+                        Query = [where = filter, outFields = "BFEnummer,JordstykkeId,Matrikelnummer,Ejerlavsnavn",
                             returnGeometry = "true", outSR = "4326", orderByFields = "JordstykkeId,ObjectID",
                             resultOffset = Text.From(fra, "en-US"), resultRecordCount = "50", f = "json"]])),
                     Poster = if Record.HasFields(Svar, "error") then error "Matrikelkortets opslag fejlede" else Svar[features],
@@ -261,40 +244,82 @@ let
             Fund = List.Buffer(List.Combine(List.Generate(
                 () => HentSide(0, null), each _ <> null, each if [Flere] then HentSide([Naeste], [SidsteId]) else null, each [Poster]))),
             Ider = List.Transform(Fund, each [attributes][JordstykkeId]),
-            Antal = List.Count(Fund),
-            Valgte = if Antal = 0 then error (if HarMatrikelnavn then "Ingen gældende matrikel matcher EBR-betegnelsen"
-                         else "Ingen gældende jordstykker fundet direkte på dette BFE")
-                     else if HarMatrikelnavn and Antal > 1 then error "Flere jordstykker matcher EBR-betegnelsen"
-                     else if List.Contains(Ider, null) or List.Count(List.Distinct(Ider)) <> Antal then error "Manglende eller gentaget jordstykke-ID i matrikelkortet"
+            Valgte = if List.Contains(Ider, null) or List.Count(List.Distinct(Ider)) <> List.Count(Fund) then
+                         error "Manglende eller gentaget jordstykke-ID i matrikelkortet"
+                     else if not List.AllTrue(List.Transform(Fund, each matcher([attributes]))) then
+                         error "Matrikelkortet returnerede et jordstykke uden for opslaget"
                      else Fund,
-            KontrolleretFlade = (post as record) as record =>
+            Punktraekker = (poster as list) as list =>
                 let
-                    A = post[attributes],
-                    Direkte = BfeTekst(A[BFEnummer]) = bfe,
-                    MatcherNavn = Text.Lower(A[Matrikelnummer], "da-DK") = Nr and Text.Lower(A[Ejerlavsnavn], "da-DK") = Ejerlav
-                in
-                    if not Direkte and not (HarMatrikelnavn and tilknyttetJordstykke(BfeTekst(A[JordstykkeId]))) then
-                        error "Jordstykket kunne ikke knyttes til ejendommens BFE"
-                    else if HarMatrikelnavn and not MatcherNavn then error "Jordstykkets navn afviger fra EBR-betegnelsen"
-                    else post[geometry],
-            Punktlinjer = (poster as list) as list =>
-                let
-                    Flader = List.Transform(poster, KontrolleretFlade),
+                    Flader = List.Transform(poster, each [geometry]),
                     Indhold = Uri.BuildQueryString([sr = "4326", polygons = Text.FromBinary(Json.FromValue(Flader), TextEncoding.Utf8), f = "json"]),
                     Svar = Json.Document(Web.Contents("https://kort.vd.dk", [
                         RelativePath = "server/rest/services/Utilities/Geometry/GeometryServer/labelPoints",
                         Headers = [#"Content-Type" = "application/x-www-form-urlencoded"], Content = Text.ToBinary(Indhold, TextEncoding.Utf8)])),
                     Punkter = if Record.HasFields(Svar, "error") then error "Korttjenesten kunne ikke danne et punkt" else Svar[labelPoints],
-                    Koordinatpar = (punkt as record) as text =>
-                        if punkt[y] is number and punkt[x] is number and Number.Abs(punkt[y]) <= 90 and Number.Abs(punkt[x]) <= 180
-                        then Number.ToText(punkt[y], "0.0000000", "en-US") & "," & Number.ToText(punkt[x], "0.0000000", "en-US")
-                        else error "Ugyldige GPS-koordinater fra korttjenesten"
+                    Raekke = (i as number) as record =>
+                        let
+                            A = poster{i}[attributes], P = Punkter{i},
+                            GPS = if P[y] is number and P[x] is number and Number.Abs(P[y]) <= 90 and Number.Abs(P[x]) <= 180
+                                  then Number.ToText(P[y], "0.0000000", "en-US") & "," & Number.ToText(P[x], "0.0000000", "en-US")
+                                  else error "Ugyldige GPS-koordinater fra korttjenesten"
+                        in
+                            [BFE = BfeTekst(A[BFEnummer]), JordstykkeId = A[JordstykkeId],
+                             Nr = A[Matrikelnummer], Ejerlav = A[Ejerlavsnavn], GPS = GPS]
                 in
                     if List.Count(Punkter) <> List.Count(poster) then error "Antal kortpunkter afviger fra antal jordstykker"
-                    else List.Transform(Punkter, Koordinatpar),
-            Tekstlinjer = Text.Combine(List.Combine(List.Transform(List.Split(Valgte, 50), Punktlinjer)), "#(lf)")
+                    else List.Transform(List.Positions(poster), Raekke),
+            Raekker = List.Combine(List.Transform(List.Split(Valgte, 50), Punktraekker)),
+            // Materialisér kun de fem skalarfelter. Polygonerne bruges alene i dette kortopslag.
+            Tabel = Table.Buffer(Table.FromRecords(Raekker,
+                type table [BFE = nullable text, JordstykkeId = number, Nr = text, Ejerlav = text, GPS = text]))
         in
-            if Text.Length(Tekstlinjer) > 32767 then error "Punktlisten er for lang til én Excel-celle" else Tekstlinjer,
+            if Table.IsEmpty(Table.SelectRowsWithErrors(Tabel)) then Tabel else error "Ugyldig række i kortsvaret",
+
+    DirekteKort = (numre as list) as table =>
+        Korttabel("BFEnummer IN (" & Text.Combine(numre, ",") & ")", each List.Contains(numre, BfeTekst([BFEnummer]))),
+
+    KortGruppe = (numre as list) as record =>
+        let
+            Svar = try DirekteKort(numre),
+            Grupperet = Table.Group(Svar[Value], {"BFE"}, {{"Punkter", each _}})
+        in
+            if Svar[HasError] then Record.FromList(List.Repeat({[Fejl = Svar[Error][Message], Antal = List.Count(numre)]}, List.Count(numre)), numre)
+            else Record.FromList(List.Transform(Grupperet[Punkter], each [Punkter = _]), Grupperet[BFE]),
+    Kortindeks = Record.Combine(List.Transform(List.Split(List.Select(Input[BFE], GyldigtBFE), 50), KortGruppe)),
+
+    MatrikelGPS = (bfe as text, betegnelse as text, underliggendeIder as function) as text =>
+        let
+            // EBR kan udpege en bestemt matrikel inden for en ejendom med flere jordstykker.
+            Tekst = Text.Replace(Text.Lower(betegnelse, "da-DK"), "matr. nr.", "matr.nr."),
+            Start = Text.PositionOf(Tekst, "matr.nr.", Occurrence.Last),
+            HarNavn = Start >= 0,
+            MedEndelse = if HarNavn then Text.Trim(Text.Range(Tekst, Start + Text.Length("matr.nr."))) else "",
+            Matrikel = if Text.EndsWith(MedEndelse, ", m.fl.") then Text.Start(MedEndelse, Text.Length(MedEndelse) - Text.Length(", m.fl.")) else MedEndelse,
+            Skel = Text.PositionOfAny(Matrikel, {" ", ",", "#(tab)"}),
+            Nr = if Skel <= 0 then error "Matrikelnummer eller ejerlav mangler i EBR" else Text.Start(Matrikel, Skel),
+            Ejerlav = Text.Trim(Text.Range(Matrikel, Skel), {" ", ",", "#(tab)"}),
+            Svar = Record.FieldOrDefault(Kortindeks, bfe, null),
+            Direkte = if Svar = null then null else if not Record.HasFields(Svar, "Fejl") then Svar[Punkter]
+                      else if Svar[Antal] = 1 then error Svar[Fejl] else DirekteKort({bfe}),
+            HentUnderlag = () as table =>
+                let
+                    Ider = underliggendeIder(not HarNavn),
+                    HentJord = (idListe as list) as table =>
+                        Korttabel("JordstykkeId IN (" & Text.Combine(idListe, ",") & ")", each List.Contains(idListe, BfeTekst([JordstykkeId]))),
+                    Jord = Table.Combine(List.Transform(List.Split(Ider, 50), HentJord))
+                in
+                    if List.IsEmpty(Ider) then error "Ingen jordstykker med sikker tilknytning til dette BFE"
+                    else if Table.RowCount(Jord) <> List.Count(Ider) then error "Ikke alle tilknyttede jordstykker findes i matrikelkortet"
+                    else Jord,
+            Alle = if Direkte <> null and not Table.IsEmpty(Direkte) then Direkte else HentUnderlag(),
+            Navnematch = Table.SelectRows(Alle, each Text.Lower([Nr], "da-DK") = Nr and Text.Lower([Ejerlav], "da-DK") = Ejerlav),
+            Valgte = if not HarNavn then Alle else if Table.RowCount(Navnematch) = 1 then Navnematch
+                     else error "EBR-betegnelsen matcher ikke præcis ét af ejendommens jordstykker",
+            Linjer = Table.Sort(Valgte, {{"JordstykkeId", Order.Ascending}})[GPS]
+        in
+            if List.Count(Linjer) > 254 then error "Over 254 koordinatpar. Excel tillader højst 253 linjeskift i en celle"
+            else Text.Combine(Linjer, "#(lf)"),
 
     MedAdresse = (t as table, navn as text) as table =>
         let
@@ -589,24 +614,26 @@ let
 
     Opslag = (bfe as text) as record =>
         let
-            Gyldigt = Text.Length(bfe) <= 15 and Text.Select(bfe, {"0".."9"}) = bfe and not Text.StartsWith(bfe, "0"),
+            Gyldigt = GyldigtBFE(bfe),
             Adr = if Gyldigt then Ejendomsadresse(bfe) else [Adresse = null, Adressestatus = "Ugyldigt BFE-nummer"],
             Ejendom = if Gyldigt then Ejendomsdata(bfe) else error "Ugyldigt BFE-nummer",
-            UnderBygning = (jordId as nullable text) as logical =>
+            // Kun hvis kortet savner direkte jordstykker, bruges BBR-relationer for BPFG/ejerlejligheder.
+            UnderliggendeIder = (kraevAlle as logical) as list =>
                 let
-                    PaaJord = List.Select(Ejendom[Bygninger], each [status] = "6" and [jordstykke] = jordId),
+                    Opfoerte = List.Select(Ejendom[Bygninger], each [status] = "6"),
                     AktiveEnheder = List.Select(Ejendom[Enheder], each List.Contains({"6", "7"}, [status])),
-                    Enhedsbygninger = IdListe(AktiveEnheder, "bygning")
+                    Enhedsbygninger = IdListe(AktiveEnheder, "bygning"),
+                    Relevante = if Ejendom[Type] = "2" then Opfoerte else List.Select(Opfoerte,
+                        each List.Contains(Ejendom[Ider], [ejerlejlighed]) or List.Contains(Enhedsbygninger, [id_lokalId])),
+                    Ider = List.Distinct(IdListe(Relevante, "jordstykke")),
+                    Kendte = List.Select(Ider, each _ is text and GyldigtBFE(_))
                 in
-                    if jordId = null or not List.Contains({"2", "3"}, Ejendom[Type]) or Ejendom[Daekning] <> null
-                        or not List.IsEmpty(Ejendom[Bygningsfejl]) then false
-                    else if Ejendom[Type] = "2" then not List.IsEmpty(PaaJord)
-                    else List.AnyTrue(List.Transform(PaaJord, each List.Contains(Ejendom[Ider], [ejerlejlighed])
-                        or List.Contains(Enhedsbygninger, [id_lokalId]))),
-            UdenAdresse = List.Contains({"Beliggenhedsbetegnelse fra EBR", "Adresse og beliggenhedsbetegnelse mangler i EBR",
-                                         "Ingen gældende ejendomsbeliggenhed i EBR"}, Adr[Adressestatus]),
-            GPS = try (if Gyldigt and UdenAdresse then
-                MatrikelGPS(bfe, Adr[Adresse] ?? "", Adr[Kommune]?, UnderBygning) else null),
+                    if not List.Contains({"2", "3"}, Ejendom[Type]) then {}
+                    else if Ejendom[Daekning] <> null or not List.IsEmpty(Ejendom[Bygningsfejl]) then error "Uafklaret bygningsrelation til jordstykket"
+                    else if kraevAlle and List.Count(Ider) <> List.Count(Kendte) then error "Jordstykke-ID mangler eller er ugyldigt på en tilknyttet bygning"
+                    else List.Sort(Kendte, Comparer.Ordinal),
+            Betegnelse = if Adr[Adressestatus] = "Beliggenhedsbetegnelse fra EBR" then Adr[Adresse] else "",
+            GPS = try (if Gyldigt then MatrikelGPS(bfe, Betegnelse, UnderliggendeIder) else null),
             Byg = try Kontroller(Bygningsdetaljer(Ejendom)),
             Anlaegsdata = Anlaegsopslag(Ejendom),
             Anl = try Kontroller(Anlaegsdata[Detaljer]),
