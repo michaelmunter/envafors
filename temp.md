@@ -1,10 +1,12 @@
-# Hent GPS, når ejendommen kun har postnummer og by
+# Vis samme GPS-tekst på Registerdata og Ejendomme
 
-1. Åbn **BFEopslag** i Power Query. Vælg **Avanceret editor**, erstat koden med [BFEopslag.pq](windows/BFEopslag.pq), og vælg **Udført → Luk og indlæs**. Opdatér forespørgslen **Ejendomme**, som indlæses på **Registerdata**. Din eksisterende **GPS**-kolonne modtager resultatet.
-2. Hvis du bruger tabelkolonnen **Google Maps** på **Ejendomme**, så erstat dens formel med denne. Ét punkt åbner i Google Maps. Ved flere punkter åbner linket ejendommen på Matriklen.dk, hvor du kan se alle jordstykker samlet.
+1. Åbn **BFEopslag** i Power Query. Vælg **Avanceret editor**, erstat koden med [BFEopslag.pq](windows/BFEopslag.pq), og vælg **Udført → Luk og indlæs**. Opdatér forespørgslen **Ejendomme**, som indlæses på **Registerdata**.
+2. Brug kolonnen **GPS** i ejendomstabellen på **Ejendomme**. Hedder den **Google Maps**, så omdøb den til **GPS**. Indsæt denne formel i den første datarække, og lad Excel udfylde kolonnen.
 
 ```excel
-=HVIS([@Registerrække]=0;"";LET(gps;INDEKS(BBR_Ejendomme[GPS];[@Registerrække]);antal;1+LÆNGDE(gps)-LÆNGDE(UDSKIFT(gps;TEGN(10);""));HVIS(ELLER(gps="";gps=0);"";HYPERLINK(HVIS(antal=1;"https://www.google.com/maps/search/?api=1&query="&UDSKIFT(gps;",";"%2C");"https://www.matriklen.dk/kort/ejendom/"&[@BFE]);HVIS(antal=1;gps;"Vis "&antal&" jordstykker")))))
+=T(XOPSLAG(FJERN.OVERFLØDIGE.BLANKE(BFE_liste[@BFE]&"");BBR_Ejendomme[BFE];BBR_Ejendomme[GPS];""))
 ```
 
-**Kontrollér BFE 10104172.** På **Ejendomme** skal linket hedde **Vis 3 jordstykker**. På **Registerdata** har GPS-cellen én linje pr. matrikel. Vælg **Ombryd tekst**, hvis kun den første linje er synlig. Vil du se ét af punkterne i Google Maps, så markér koordinatparret efter `|` i formellinjen, kopiér det, og tryk **Esc**. BFE **2531351** skal vise ét koordinatpar. [Ejendommen med tre jordstykker](https://www.matriklen.dk/kort/sfe/10104172)
+3. Slå **Ombryd tekst** til i GPS-kolonnen på begge ark. BFE **10104172** skal vise de samme tre koordinatpar på begge ark, ét par pr. linje.
+
+**Kopiér til Maps.** Ved ét punkt kan du kopiere GPS-cellen direkte fra **Ejendomme**. Vil du kun have ét af flere punkter, så vælg GPS-cellen på **Registerdata**, markér det ønskede talpar i formellinjen, tryk **Ctrl+C** og derefter **Esc**. På **Ejendomme** viser formellinjen selve opslaget. Du kan også kopiere hele cellen til Notesblok og markere én linje dér.

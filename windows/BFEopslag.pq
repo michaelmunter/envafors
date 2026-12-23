@@ -285,18 +285,13 @@ let
                         RelativePath = "server/rest/services/Utilities/Geometry/GeometryServer/labelPoints",
                         Headers = [#"Content-Type" = "application/x-www-form-urlencoded"], Content = Text.ToBinary(Indhold, TextEncoding.Utf8)])),
                     Punkter = if Record.HasFields(Svar, "error") then error "Korttjenesten kunne ikke danne et punkt" else Svar[labelPoints],
-                    Linje = (i as number) as text =>
-                        let
-                            P = Punkter{i},
-                            A = poster{i}[attributes],
-                            GPS = if P[y] is number and P[x] is number and Number.Abs(P[y]) <= 90 and Number.Abs(P[x]) <= 180
-                                  then Number.ToText(P[y], "0.0000000", "en-US") & "," & Number.ToText(P[x], "0.0000000", "en-US")
-                                  else error "Ugyldige GPS-koordinater fra korttjenesten"
-                        in
-                            if Antal = 1 then GPS else A[Matrikelnummer] & " " & A[Ejerlavsnavn] & "  |  " & GPS
+                    Koordinatpar = (punkt as record) as text =>
+                        if punkt[y] is number and punkt[x] is number and Number.Abs(punkt[y]) <= 90 and Number.Abs(punkt[x]) <= 180
+                        then Number.ToText(punkt[y], "0.0000000", "en-US") & "," & Number.ToText(punkt[x], "0.0000000", "en-US")
+                        else error "Ugyldige GPS-koordinater fra korttjenesten"
                 in
                     if List.Count(Punkter) <> List.Count(poster) then error "Antal kortpunkter afviger fra antal jordstykker"
-                    else List.Transform(List.Positions(poster), Linje),
+                    else List.Transform(Punkter, Koordinatpar),
             Tekstlinjer = Text.Combine(List.Combine(List.Transform(List.Split(Valgte, 50), Punktlinjer)), "#(lf)")
         in
             if Text.Length(Tekstlinjer) > 32767 then error "Punktlisten er for lang til én Excel-celle" else Tekstlinjer,
