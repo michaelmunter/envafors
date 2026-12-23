@@ -225,8 +225,8 @@ let
             // EBR angiver matr.nr. efterfulgt af hele ejerlavsnavnet, som selv kan indeholde komma.
             Tekst = Text.Replace(Text.Lower(betegnelse, "da-DK"), "matr. nr.", "matr.nr."),
             Start = Text.PositionOf(Tekst, "matr.nr.", Occurrence.Last),
-            MedEndelse = if Start < 0 then error "Matrikelbetegnelsen i EBR kunne ikke læses"
-                      else Text.Trim(Text.Range(Tekst, Start + Text.Length("matr.nr."))),
+            HarMatrikelnavn = Start >= 0,
+            MedEndelse = if HarMatrikelnavn then Text.Trim(Text.Range(Tekst, Start + Text.Length("matr.nr."))) else "",
             Matrikel = if Text.EndsWith(MedEndelse, ", m.fl.") then Text.Start(MedEndelse, Text.Length(MedEndelse) - Text.Length(", m.fl."))
                        else MedEndelse,
             Skel = Text.PositionOfAny(Matrikel, {" ", ",", "#(tab)"}),
@@ -237,33 +237,69 @@ let
             HarKommune = Text.Length(Kommunenr) >= 1 and Text.Length(Kommunenr) <= 4 and Text.Select(Kommunenr, {"0".."9"}) = Kommunenr,
             Omraade = if HarKommune then "(BFEnummer=" & bfe & " OR Kommunekode=" & Number.ToText(Number.FromText(Kommunenr), "0", "en-US") & ")"
                       else "BFEnummer=" & bfe,
-            Filter = if Ejerlav = "" then error "Ejerlav mangler i EBR" else Omraade & " AND Matrikelnummer=" & SqlTekst(Nr)
-                     & " AND UPPER(Ejerlavsnavn)=" & SqlTekst(Text.Upper(Ejerlav, "da-DK")),
-            Svar = Json.Document(Web.Contents("https://kort.vd.dk", [
-                RelativePath = "server/rest/services/Grunddata/Matriklen_gaeldende/MapServer/20/query",
-                Query = [where = Filter, outFields = "BFEnummer,JordstykkeId,Matrikelnummer,Ejerlavsnavn",
-                         returnGeometry = "true", outSR = "4326", resultRecordCount = "2", f = "json"]])),
-            Fund = if Record.HasFields(Svar, "error") then error "Matrikelkortets opslag fejlede" else Svar[features],
-            Post = if List.IsEmpty(Fund) then error "Ingen gældende matrikel matcher EBR-betegnelsen"
-                   else if List.Count(Fund) <> 1 or Svar[exceededTransferLimit]? = true then error "Flere jordstykker matcher EBR-betegnelsen"
-                   else Fund{0},
-            A = Post[attributes],
-            Flade = if not (BfeTekst(A[BFEnummer]) = bfe or tilknyttetJordstykke(BfeTekst(A[JordstykkeId]))) then
-                        error "Den navngivne matrikel kunne ikke knyttes til ejendommens BFE"
-                    else if Text.Lower(A[Matrikelnummer], "da-DK") = Nr and Text.Lower(A[Ejerlavsnavn], "da-DK") = Ejerlav
-                        and Svar[spatialReference][wkid] = 4326 and Svar[geometryType] = "esriGeometryPolygon"
-                    then Post[geometry] else error "Jordstykkets identitet eller koordinatsystem afviger fra opslaget",
-            Indhold = Uri.BuildQueryString([sr = "4326", polygons = Text.FromBinary(Json.FromValue({Flade}), TextEncoding.Utf8), f = "json"]),
-            Punktsvar = Json.Document(Web.Contents("https://kort.vd.dk", [
-                RelativePath = "server/rest/services/Utilities/Geometry/GeometryServer/labelPoints",
-                Headers = [#"Content-Type" = "application/x-www-form-urlencoded"], Content = Text.ToBinary(Indhold, TextEncoding.Utf8)])),
-            Punkter = if Record.HasFields(Punktsvar, "error") then error "Korttjenesten kunne ikke danne et punkt" else Punktsvar[labelPoints],
-            P = if List.Count(Punkter) = 1 then Punkter{0} else error "Korttjenesten gav ikke ét punkt",
-            GPS = if P[y] is number and P[x] is number and Number.Abs(P[y]) <= 90 and Number.Abs(P[x]) <= 180
-                  then Number.ToText(P[y], "0.0000000", "en-US") & "," & Number.ToText(P[x], "0.0000000", "en-US")
-                  else error "Ugyldige GPS-koordinater fra korttjenesten"
+            Filter = if not HarMatrikelnavn then "BFEnummer=" & bfe
+                     else if Ejerlav = "" then error "Ejerlav mangler i EBR"
+                     else Omraade & " AND Matrikelnummer=" & SqlTekst(Nr)
+                          & " AND UPPER(Ejerlavsnavn)=" & SqlTekst(Text.Upper(Ejerlav, "da-DK")),
+            HentSide = (fra as number, forrigeId as nullable number) as record =>
+                let
+                    Svar = Json.Document(Web.Contents("https://kort.vd.dk", [
+                        RelativePath = "server/rest/services/Grunddata/Matriklen_gaeldende/MapServer/20/query",
+                        Query = [where = Filter, outFields = "BFEnummer,JordstykkeId,Matrikelnummer,Ejerlavsnavn",
+                            returnGeometry = "true", outSR = "4326", orderByFields = "JordstykkeId,ObjectID",
+                            resultOffset = Text.From(fra, "en-US"), resultRecordCount = "50", f = "json"]])),
+                    Poster = if Record.HasFields(Svar, "error") then error "Matrikelkortets opslag fejlede" else Svar[features],
+                    Flere = Svar[exceededTransferLimit]? = true
+                in
+                    if List.IsEmpty(Poster) and Flere then error "Matrikelkortet mangler en resultatside"
+                    else if forrigeId <> null and not List.IsEmpty(Poster) and Poster{0}[attributes][JordstykkeId] <= forrigeId
+                         then error "Matrikelkortets resultatsider overlapper"
+                    else if not List.IsEmpty(Poster) and (Svar[spatialReference][wkid] <> 4326 or Svar[geometryType] <> "esriGeometryPolygon")
+                         then error "Uventet koordinatsystem eller geometri i matrikelkortet"
+                    else [Poster = Poster, Flere = Flere, Naeste = fra + List.Count(Poster),
+                          SidsteId = if Flere then List.Last(Poster)[attributes][JordstykkeId] else null],
+            Fund = List.Buffer(List.Combine(List.Generate(
+                () => HentSide(0, null), each _ <> null, each if [Flere] then HentSide([Naeste], [SidsteId]) else null, each [Poster]))),
+            Ider = List.Transform(Fund, each [attributes][JordstykkeId]),
+            Antal = List.Count(Fund),
+            Valgte = if Antal = 0 then error (if HarMatrikelnavn then "Ingen gældende matrikel matcher EBR-betegnelsen"
+                         else "Ingen gældende jordstykker fundet direkte på dette BFE")
+                     else if HarMatrikelnavn and Antal > 1 then error "Flere jordstykker matcher EBR-betegnelsen"
+                     else if List.Contains(Ider, null) or List.Count(List.Distinct(Ider)) <> Antal then error "Manglende eller gentaget jordstykke-ID i matrikelkortet"
+                     else Fund,
+            KontrolleretFlade = (post as record) as record =>
+                let
+                    A = post[attributes],
+                    Direkte = BfeTekst(A[BFEnummer]) = bfe,
+                    MatcherNavn = Text.Lower(A[Matrikelnummer], "da-DK") = Nr and Text.Lower(A[Ejerlavsnavn], "da-DK") = Ejerlav
+                in
+                    if not Direkte and not (HarMatrikelnavn and tilknyttetJordstykke(BfeTekst(A[JordstykkeId]))) then
+                        error "Jordstykket kunne ikke knyttes til ejendommens BFE"
+                    else if HarMatrikelnavn and not MatcherNavn then error "Jordstykkets navn afviger fra EBR-betegnelsen"
+                    else post[geometry],
+            Punktlinjer = (poster as list) as list =>
+                let
+                    Flader = List.Transform(poster, KontrolleretFlade),
+                    Indhold = Uri.BuildQueryString([sr = "4326", polygons = Text.FromBinary(Json.FromValue(Flader), TextEncoding.Utf8), f = "json"]),
+                    Svar = Json.Document(Web.Contents("https://kort.vd.dk", [
+                        RelativePath = "server/rest/services/Utilities/Geometry/GeometryServer/labelPoints",
+                        Headers = [#"Content-Type" = "application/x-www-form-urlencoded"], Content = Text.ToBinary(Indhold, TextEncoding.Utf8)])),
+                    Punkter = if Record.HasFields(Svar, "error") then error "Korttjenesten kunne ikke danne et punkt" else Svar[labelPoints],
+                    Linje = (i as number) as text =>
+                        let
+                            P = Punkter{i},
+                            A = poster{i}[attributes],
+                            GPS = if P[y] is number and P[x] is number and Number.Abs(P[y]) <= 90 and Number.Abs(P[x]) <= 180
+                                  then Number.ToText(P[y], "0.0000000", "en-US") & "," & Number.ToText(P[x], "0.0000000", "en-US")
+                                  else error "Ugyldige GPS-koordinater fra korttjenesten"
+                        in
+                            if Antal = 1 then GPS else A[Matrikelnummer] & " " & A[Ejerlavsnavn] & "  |  " & GPS
+                in
+                    if List.Count(Punkter) <> List.Count(poster) then error "Antal kortpunkter afviger fra antal jordstykker"
+                    else List.Transform(List.Positions(poster), Linje),
+            Tekstlinjer = Text.Combine(List.Combine(List.Transform(List.Split(Valgte, 50), Punktlinjer)), "#(lf)")
         in
-            GPS,
+            if Text.Length(Tekstlinjer) > 32767 then error "Punktlisten er for lang til én Excel-celle" else Tekstlinjer,
 
     MedAdresse = (t as table, navn as text) as table =>
         let
@@ -572,7 +608,10 @@ let
                     else if Ejendom[Type] = "2" then not List.IsEmpty(PaaJord)
                     else List.AnyTrue(List.Transform(PaaJord, each List.Contains(Ejendom[Ider], [ejerlejlighed])
                         or List.Contains(Enhedsbygninger, [id_lokalId]))),
-            GPS = try (if Adr[Adressestatus] = "Beliggenhedsbetegnelse fra EBR" then MatrikelGPS(bfe, Adr[Adresse], Adr[Kommune], UnderBygning) else null),
+            UdenAdresse = List.Contains({"Beliggenhedsbetegnelse fra EBR", "Adresse og beliggenhedsbetegnelse mangler i EBR",
+                                         "Ingen gældende ejendomsbeliggenhed i EBR"}, Adr[Adressestatus]),
+            GPS = try (if Gyldigt and UdenAdresse then
+                MatrikelGPS(bfe, Adr[Adresse] ?? "", Adr[Kommune]?, UnderBygning) else null),
             Byg = try Kontroller(Bygningsdetaljer(Ejendom)),
             Anlaegsdata = Anlaegsopslag(Ejendom),
             Anl = try Kontroller(Anlaegsdata[Detaljer]),
