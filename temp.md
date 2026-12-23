@@ -1,10 +1,11 @@
-# Hent hele GPS-listen ind på Ejendomme
+# Sammenhold tre adresser i 4220 Korsør med ejendomsarket
 
-1. Højreklik i tabellen på **Registerdata** og vælg **Opdater**. Så kommer koordinaterne, du slettede, tilbage fra kilden.
-2. Erstat formlen i GPS-kolonnen på **Ejendomme** med formlen nedenfor. Lad Excel udfylde GPS-kolonnen. Formlen slår kun BFE-nummeret op og læser GPS-cellen på den fundne række.
+| Adresse i OIS | BFE på adressen | Kilde |
+|---|---:|---|
+| Bag Stadion 3 | 5357736 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=3) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=0a3f50ad-ccf2-32b8-e044-0003ba298018) |
+| Bag Stadion 4 | 5357706 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=4) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=0a3f50ad-ccf3-32b8-e044-0003ba298018) |
+| Bag Stadion 5 | 5357734 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=5) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=285c35fb-95a6-4429-91b8-1332bb5e231d) |
 
-```excel
-=LET(pos;HVISIT(XSAMMENLIGN(FJERN.OVERFLØDIGE.BLANKE(BFE_liste[@BFE]&"");BBR_Ejendomme[BFE];0);0);HVIS(pos=0;"";HVIS(ER.TOM(INDEKS(BBR_Ejendomme[GPS];pos));"";INDEKS(BBR_Ejendomme[GPS];pos))))
-```
+Sammenlign BFE-numrene med numrene i samkøringsarket, hvis de står der. Hvis du kun har en lokationstekst, så bevar teksten og markér rækken **Uafklaret**. Et kortbilag, der udpeger arealet, kan bruges til at kontrollere matriklen før overførsel til ejendomsarket.
 
-3. Kontrollér BFE **100008050**. Skriv `=EKSAKT(` i en ledig celle, klik på GPS-cellen for BFE-nummeret på **Ejendomme**, skriv `;`, klik på GPS-cellen for samme BFE på **Registerdata**, og afslut med `)` og **Enter**. Når den fulde liste er tilbage på **Registerdata**, betyder **SAND**, at alle tegn og linjeskift er kommet med. Hvis Excel viser en fejl, så notér fejlkoden fra GPS-cellen på **Ejendomme**.
+OIS-opslag 23. december 2026 kl. 12.09 dansk tid.
