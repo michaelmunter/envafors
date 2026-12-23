@@ -1,13 +1,8 @@
-# Sammenhold tre adresser i 4220 Korsør med ejendomsarket
+# Vis alle koordinater fra én GPS-celle i Google My Maps
 
-| Adresse i OIS | BFE på adressen | Kilde |
-|---|---:|---|
-| Bag Stadion 3 | 5357736 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=3) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=0a3f50ad-ccf2-32b8-e044-0003ba298018) |
-| Bag Stadion 4 | 5357706 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=4) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=0a3f50ad-ccf3-32b8-e044-0003ba298018) |
-| Bag Stadion 5 | 5357734 | [Adresse](https://www.ois.dk/api/adresse/search?vejnavn=Bag+Stadion&postnr=4220&husnummer=5) · [BFE](https://www.ois.dk/api/property/GetBFEFromAddressId?addressId=285c35fb-95a6-4429-91b8-1332bb5e231d) |
+1. Hent [GPS.csv](windows/GPS.csv) med **Download raw file** på GitHub. Åbn filen i **Notesblok**. Første linje er `Latitude,Longitude`.
+2. På **Registerdata** vælger du GPS-cellen. Klik inde i **formellinjen**, markér hele koordinatteksten og tryk **Ctrl+C** og derefter **Esc**. På den måde får du alle linjer som ren tekst.
+3. I Notesblok sætter du markøren på linjen under `Latitude,Longitude`, trykker **Ctrl+V** én gang og gemmer med **Ctrl+S**. Hver linje fra Excel er nu ét punkt i CSV-filen.
+4. Log ind på [Google My Maps](https://www.google.com/maps/d/), opret et kort og vælg **Importér** i et tomt lag. Vælg `GPS.csv`. Vælg **Latitude** som breddegrad og **Longitude** som længdegrad, hvis du bliver spurgt. Hvis der skal vælges en titel til markørerne, kan du bruge **Latitude**.
 
-Ingen af de tre numre optræder i Matriklens ejer- eller administratorliste for SK Spildevand A/S (CVR 28483708). Hver af de tre adresseejendomme består af ét jordstykke. Ingen af dem berører eller overlapper et jordstykke med et BFE-nummer fra selskabets liste i det gældende matrikelkort. [CVR-opslag](https://api.labs.matriklen.dk/CvrEjerskaber?cvr=28483708) · [Matrikelkortets jordstykker](https://kort.vd.dk/server/rest/services/Grunddata/Matriklen_gaeldende/MapServer/20)
-
-Behold lokationsteksten i samkøringsarket, og sæt **BFE-match = Uafklaret**. Et kortbilag, der udpeger arealet, eller et matrikelnummer med ejerlav kan afgøre, hvilken ejendom opgaven hører til.
-
-Kontrolleret 23. december 2026 kl. 12.09–12.22 dansk tid. Se kildeindeks S604–S616.
+**Næste ejendom:** Behold første linje i CSV-filen, erstat koordinaterne og gem. På kortet kan du genbruge samme lag via **⋮ → Genimportér og flet → Erstat alle elementer**. [Googles importvejledning](https://support.google.com/mymaps/answer/3024836?hl=da)
